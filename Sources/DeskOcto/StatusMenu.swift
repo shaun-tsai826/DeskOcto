@@ -1,24 +1,64 @@
 import AppKit
 
-/// 選單列的小章魚圖示與設定選單。
+/// 在選單列圖示上的點擊要打開什麼。
+enum StatusClick {
+    case panel, menu
+
+    init(type: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) {
+        self = type == .rightMouseUp || modifiers.contains(.control) ? .menu : .panel
+    }
+}
+
+/// 選單列的小廢物圖示：左鍵開系統資訊面板，右鍵開設定選單。
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let controller: PetController
     private let store: LauncherStore
     private let chatter: Chatter
+    private let menu = NSMenu()
+    private let panel = StatsPanel()
+    private let monitor = SystemMonitor()
 
     init(controller: PetController, store: LauncherStore, chatter: Chatter) {
         self.controller = controller
         self.store = store
         self.chatter = chatter
         super.init()
-        let menu = NSMenu()
         menu.delegate = self
-        item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         updateIcon()
+        panel.onMenu = { [weak self] in self?.showMenuFromPanel() }
+        panel.onVisibilityChange = { [weak self] in self?.monitor.isDetailed = $0 }
+        monitor.onUpdate = { [weak self] in self?.panel.update($0) }
+        monitor.start()
+        // 選了選單項目就先收起面板，免得擋住接著跳出的視窗
+        NotificationCenter.default.addObserver(self, selector: #selector(menuItemChosen),
+                                               name: NSMenu.willSendActionNotification, object: nil)
         controller.onRequestAddApp = { [weak self] in self?.addApp() }
         controller.onSpeciesChange = { [weak self] in self?.updateIcon() }
     }
+
+    @objc private func clicked() {
+        let event = NSApp.currentEvent
+        switch StatusClick(type: event?.type, modifiers: event?.modifierFlags ?? []) {
+        case .menu:
+            panel.close()
+            // 暫時掛上選單再點一下，位置和外觀就和一般選單列選單相同
+            item.menu = menu
+            item.button?.performClick(nil)
+            item.menu = nil
+        case .panel:
+            guard let button = item.button else { return }
+            if panel.isShown { panel.close() } else { panel.show(from: button, pet: button.image) }
+        }
+    }
+
+    /// 漢堡按鈕：在滑鼠的位置打開同一份設定選單。
+    private func showMenuFromPanel() { menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) }
+
+    @objc private func menuItemChosen() { if panel.isShown { panel.close() } }
 
     /// 選單列圖示：目前寵物的待機姿勢，裁掉上方空白。
     private func updateIcon() {
