@@ -1,0 +1,22 @@
+import CoreGraphics
+import Foundation
+
+/// 使用者偏好（存在 UserDefaults）。
+enum Settings {
+    private static let d = UserDefaults.standard
+
+    /// 可選的大小：每個像素在螢幕上幾點。
+    static let scales: [(name: String, value: CGFloat)] = [
+        (Strings.sizeSmall, 2), (Strings.sizeMedium, 3), (Strings.sizeLarge, 4),
+    ]
+
+    static var speciesID: String {
+        get { d.string(forKey: "species") ?? Pets.all[0].id }
+        set { d.set(newValue, forKey: "species") }
+    }
+
+    static var scale: CGFloat {
+        get { let v = d.double(forKey: "scale"); return v > 0 ? CGFloat(v) : 3 }
+        set { d.set(Double(newValue), forKey: "scale") }
+    }
+}
