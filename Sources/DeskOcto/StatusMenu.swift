@@ -51,7 +51,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             item.menu = nil
         case .panel:
             guard let button = item.button else { return }
-            if panel.isShown { panel.close() } else { panel.show(from: button, pet: button.image) }
+            if panel.isShown { panel.close() } else { panel.show(from: button) }
         }
     }
 
@@ -64,7 +64,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func updateIcon() {
         guard let cg = controller.species.render(Pose()).makeImage()?
             .cropping(to: CGRect(x: 6, y: 15, width: 24, height: 20)) else { return }
-        item.button?.image = NSImage(cgImage: cg, size: NSSize(width: 22, height: 18))
+        let image = NSImage(cgImage: cg, size: NSSize(width: 22, height: 18))
+        item.button?.image = image
+        panel.setPet(image, accent: PanelAccent(palette: controller.species.palette))
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

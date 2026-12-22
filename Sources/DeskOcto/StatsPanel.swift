@@ -25,11 +25,16 @@ final class StatsPanel: NSObject, NSPopoverDelegate {
 
     var isShown: Bool { popover.isShown }
 
-    func show(from view: NSView, pet: NSImage?) {
-        model.pet = pet
+    func show(from view: NSView) {
         onVisibilityChange?(true)       // 先讀好數字再打開，不會閃過空白
         popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// 換寵物時，標題列的圖和面板顏色一起換。
+    func setPet(_ image: NSImage, accent: PanelAccent) {
+        model.pet = image
+        model.accent = Color(nsColor: accent.nsColor)
     }
 
     func close() { popover.performClose(nil) }
@@ -45,12 +50,12 @@ final class StatsPanel: NSObject, NSPopoverDelegate {
 final class StatsPanelModel: ObservableObject {
     @Published var sections = StatSection.all(from: SystemSnapshot())
     @Published var pet: NSImage?
+    @Published var accent = Color.accentColor
     var onMenu: (() -> Void)?
 }
 
-/// 面板用色。淺色、深色各一組，跟著系統切換。
+/// 面板的固定用色。淺色、深色各一組，跟著系統切換；強調色跟著寵物，見 PanelAccent。
 private enum PanelColor {
-    static let accent = dynamic(light: 0xC9405C, dark: 0xF07A8A)
     static let secondary = dynamic(light: 0x5A5A60, dark: 0xB0B0B8)
     static let track = Color.primary.opacity(0.13)
 
@@ -72,7 +77,7 @@ struct StatsPanelView: View {
             header.padding(.bottom, 8)
             ForEach(model.sections, id: \.icon) { s in
                 DottedLine()
-                SectionView(section: s).padding(.vertical, 8)
+                SectionView(section: s, accent: model.accent).padding(.vertical, 8)
             }
         }
         .padding(.horizontal, 14)
@@ -104,6 +109,7 @@ struct StatsPanelView: View {
 
 private struct SectionView: View {
     let section: StatSection
+    let accent: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -115,8 +121,8 @@ private struct SectionView: View {
                 }
                 switch section.graphic {
                 case .none: EmptyView()
-                case .bar(let v): PixelBar(percent: v).padding(.top, 4)
-                case .history(let v): PixelHistory(values: v).padding(.top, 4)
+                case .bar(let v): PixelBar(percent: v, accent: accent).padding(.top, 4)
+                case .history(let v): PixelHistory(values: v, accent: accent).padding(.top, 4)
                 }
             }
         }
@@ -155,11 +161,12 @@ struct PixelBar: View {
     static let cells = 20
     static func litCells(_ percent: Double) -> Int { min(cells, max(0, Int((percent / 100 * Double(cells)).rounded()))) }
     let percent: Double
+    let accent: Color
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<Self.cells, id: \.self) { i in
-                Rectangle().fill(i < Self.litCells(percent) ? PanelColor.accent : PanelColor.track)
+                Rectangle().fill(i < Self.litCells(percent) ? accent : PanelColor.track)
             }
         }
         .frame(height: 9)
@@ -170,6 +177,7 @@ struct PixelBar: View {
 /// 最近 2 分鐘的使用率，最新的在最右邊；一直條是一次取樣，一格是 12.5%。
 private struct PixelHistory: View {
     let values: [Double]
+    let accent: Color
     private let levels = 8
 
     var body: some View {
@@ -182,7 +190,7 @@ private struct PixelHistory: View {
                 let lit = min(levels, max(1, Int((v / 100 * Double(levels)).rounded(.up))))
                 for k in 0..<lit {
                     ctx.fill(Path(CGRect(x: x, y: size.height - CGFloat(k) * 3 - 2, width: right - x, height: 2)),
-                             with: .color(PanelColor.accent))
+                             with: .color(accent))
                 }
             }
         }
