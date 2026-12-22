@@ -5,6 +5,7 @@ let package = Package(
     name: "DeskOcto",
     platforms: [.macOS(.v13)],
     targets: [
-        .executableTarget(name: "DeskOcto", path: "Sources/DeskOcto")
+        .executableTarget(name: "DeskOcto", path: "Sources/DeskOcto"),
+        .testTarget(name: "DeskOctoTests", dependencies: ["DeskOcto"], path: "Tests/DeskOctoTests"),
     ]
 )
