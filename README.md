@@ -13,6 +13,16 @@ open build/DeskOcto.app
 
 同時會產生分享用的 `build/DeskOcto.zip`，內含 App 和授權檔。
 
+## 發佈新版
+
+先修改 `scripts/build.sh` 裡的版本號，提交並推送到 GitHub，再執行：
+
+```bash
+./scripts/release.sh
+```
+
+會自動編譯、打包，列出說明內容，確認後才發佈到 GitHub Release。加上 `--dry-run` 只試跑不發佈，加上 `--notes 檔案` 可以自己寫這一版的內容。
+
 ## 玩法
 
 | 操作 | 反應 |
