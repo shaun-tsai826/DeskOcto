@@ -58,3 +58,7 @@ open build/DeskOcto.app --args --chatty
 # 啟動 3 秒後自動點一下寵物，檢查環形選單
 build/DeskOcto.app/Contents/MacOS/DeskOcto --demo-ring
 ```
+
+## 授權
+
+程式碼採用 [MIT 授權條款](LICENSE)。
