@@ -4,14 +4,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # 分別編 Intel 和 Apple Silicon，再合併成通用版（兩種 Mac 都能直接跑）
-swift build -c release --triple x86_64-apple-macosx13.0
-swift build -c release --triple arm64-apple-macosx13.0
+# 各用獨立的資料夾：新版 Swift 會把兩種架構輸出到同一個位置，互相覆蓋
+X86=(-c release --triple x86_64-apple-macosx13.0 --scratch-path .build/x86_64)
+ARM=(-c release --triple arm64-apple-macosx13.0 --scratch-path .build/arm64)
+swift build "${X86[@]}" & X86_PID=$!
+swift build "${ARM[@]}" & ARM_PID=$!
+wait "$X86_PID"
+wait "$ARM_PID"
+X86_BIN=$(swift build "${X86[@]}" --show-bin-path)
+ARM_BIN=$(swift build "${ARM[@]}" --show-bin-path)
 APP=build/DeskOcto.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create \
-  .build/x86_64-apple-macosx/release/DeskOcto \
-  .build/arm64-apple-macosx/release/DeskOcto \
+  "$X86_BIN/DeskOcto" \
+  "$ARM_BIN/DeskOcto" \
   -output "$APP/Contents/MacOS/DeskOcto"
 # 移除除錯資訊，避免執行檔帶有本機路徑
 strip -S "$APP/Contents/MacOS/DeskOcto"
