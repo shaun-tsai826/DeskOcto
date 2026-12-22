@@ -18,26 +18,33 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let panel = StatsPanel()
     private let monitor = SystemMonitor()
+    private let animator: LoadAnimator
 
     init(controller: PetController, store: LauncherStore, chatter: Chatter) {
         self.controller = controller
         self.store = store
         self.chatter = chatter
+        animator = LoadAnimator(species: controller.species)
         super.init()
         menu.delegate = self
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        updateIcon()
+        animator.onFrame = { [weak self] in self?.item.button?.image = $0 }
+        updateSpecies()
+        animator.start()
         panel.onMenu = { [weak self] in self?.showMenuFromPanel() }
         panel.onVisibilityChange = { [weak self] in self?.monitor.isDetailed = $0 }
-        monitor.onUpdate = { [weak self] in self?.panel.update($0) }
+        monitor.onUpdate = { [weak self] s in
+            self?.panel.update(s)
+            if case .value(let cpu) = s.cpu { self?.animator.load = cpu.total }
+        }
         monitor.start()
         // 選了選單項目就先收起面板，免得擋住接著跳出的視窗
         NotificationCenter.default.addObserver(self, selector: #selector(menuItemChosen),
                                                name: NSMenu.willSendActionNotification, object: nil)
         controller.onRequestAddApp = { [weak self] in self?.addApp() }
-        controller.onSpeciesChange = { [weak self] in self?.updateIcon() }
+        controller.onSpeciesChange = { [weak self] in self?.updateSpecies() }
     }
 
     @objc private func clicked() {
@@ -60,13 +67,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func menuItemChosen() { if panel.isShown { panel.close() } }
 
-    /// 選單列圖示：目前寵物的待機姿勢，裁掉上方空白。
-    private func updateIcon() {
-        guard let cg = controller.species.render(Pose()).makeImage()?
-            .cropping(to: CGRect(x: 6, y: 15, width: 24, height: 20)) else { return }
-        let image = NSImage(cgImage: cg, size: NSSize(width: 22, height: 18))
-        item.button?.image = image
-        panel.setPet(image, accent: PanelAccent(palette: controller.species.palette))
+    /// 換寵物時，圖示動畫和面板顏色一起換。
+    private func updateSpecies() {
+        let species = controller.species
+        animator.setSpecies(species)
+        panel.setPet(animator.frames.still, accent: PanelAccent(palette: species.palette))
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
