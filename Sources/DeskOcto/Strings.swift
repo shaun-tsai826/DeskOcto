@@ -18,6 +18,7 @@ enum Strings {
     static let menuSayNow = "說句話"
     static let menuChatter = "隨機說話"
     static let menuReminders = "行程提醒"
+    static let menuLoadAnimation = "負載動畫"
     static let menuToday = "今天有什麼行程？"
     static let menuOpenQuotes = "用文字編輯打開台詞檔"
 

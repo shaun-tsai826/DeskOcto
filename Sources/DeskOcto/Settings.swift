@@ -25,6 +25,12 @@ enum Settings {
         set { d.set(newValue, forKey: "reminders") }
     }
 
+    /// 選單列圖示是否隨 CPU 使用率伸縮。
+    static var loadAnimationEnabled: Bool {
+        get { d.object(forKey: "loadAnimation") as? Bool ?? true }
+        set { d.set(newValue, forKey: "loadAnimation") }
+    }
+
     /// 上一次報「今天行程」的日期（yyyy-MM-dd），一天只報一次。
     static var lastSummaryDay: String? {
         get { d.string(forKey: "lastSummaryDay") }

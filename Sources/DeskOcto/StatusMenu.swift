@@ -32,7 +32,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         animator.onFrame = { [weak self] in self?.item.button?.image = $0 }
         updateSpecies()
-        animator.start()
+        updateAnimation()
+        // 使用者在系統設定切換「減少動態效果」時馬上套用，不必重新啟動
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(updateAnimation),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         panel.onMenu = { [weak self] in self?.showMenuFromPanel() }
         panel.onVisibilityChange = { [weak self] in self?.monitor.isDetailed = $0 }
         monitor.onUpdate = { [weak self] s in
@@ -67,6 +70,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func menuItemChosen() { if panel.isShown { panel.close() } }
 
+    @objc private func updateAnimation() {
+        animator.setRunning(LoadAnimator.shouldRun(enabled: Settings.loadAnimationEnabled,
+                                                   reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
+    }
+
     /// 換寵物時，圖示動畫和面板顏色一起換。
     private func updateSpecies() {
         let species = controller.species
@@ -86,6 +94,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let rem = entry(Strings.menuReminders, #selector(toggleReminders))
         rem.state = Settings.remindersEnabled && chatter.calendar.isAuthorized ? .on : .off
         menu.addItem(rem)
+        let anim = entry(Strings.menuLoadAnimation, #selector(toggleLoadAnimation))
+        anim.state = Settings.loadAnimationEnabled ? .on : .off
+        menu.addItem(anim)
         let count = NSMenuItem(title: Strings.menuFoundCount(controller.foundCount), action: nil, keyEquivalent: "")
         count.isEnabled = false
         menu.addItem(count)
@@ -213,6 +224,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         let n = name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         store.add(LaunchItem(kind: .url, name: n.isEmpty ? host : n, target: u.absoluteString))
+    }
+
+    @objc private func toggleLoadAnimation() {
+        Settings.loadAnimationEnabled.toggle()
+        updateAnimation()
     }
 
     @objc private func openConfig() { openInTextEdit(store.fileURL) }

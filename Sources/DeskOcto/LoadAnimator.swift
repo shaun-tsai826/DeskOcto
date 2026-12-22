@@ -80,7 +80,20 @@ final class LoadAnimator {
         timer == nil ? onFrame?(frames.still) : show()
     }
 
-    func start() {
+    /// 系統的「減少動態效果」優先於 App 自己的開關。
+    static func shouldRun(enabled: Bool, reduceMotion: Bool) -> Bool { enabled && !reduceMotion }
+
+    /// 開始伸縮，或停在靜止姿勢。
+    func setRunning(_ on: Bool) { on ? start() : stop() }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+        shown = nil
+        onFrame?(frames.still)
+    }
+
+    private func start() {
         guard timer == nil else { return }
         lastTime = ProcessInfo.processInfo.systemUptime
         show()
