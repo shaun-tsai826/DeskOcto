@@ -62,3 +62,5 @@ build/DeskOcto.app/Contents/MacOS/DeskOcto --demo-ring
 ## 授權
 
 程式碼採用 [MIT 授權條款](LICENSE)。
+
+內建的電影台詞不在 MIT 授權範圍內，權利屬於原著作權人。
