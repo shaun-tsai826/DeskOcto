@@ -5,10 +5,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let controller: PetController
     private let store: LauncherStore
+    private let chatter: Chatter
 
-    init(controller: PetController, store: LauncherStore) {
+    init(controller: PetController, store: LauncherStore, chatter: Chatter) {
         self.controller = controller
         self.store = store
+        self.chatter = chatter
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -29,6 +31,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(entry(Strings.menuBringBack, #selector(bringBack)))
         menu.addItem(entry(Strings.menuHide, #selector(hide)))
+        menu.addItem(entry(Strings.menuSayNow, #selector(sayNow)))
+        menu.addItem(entry(Strings.menuToday, #selector(sayToday)))
+        let chat = entry(Strings.menuChatter, #selector(toggleChatter))
+        chat.state = Settings.chatterEnabled ? .on : .off
+        menu.addItem(chat)
+        let rem = entry(Strings.menuReminders, #selector(toggleReminders))
+        rem.state = Settings.remindersEnabled && chatter.calendar.isAuthorized ? .on : .off
+        menu.addItem(rem)
         let count = NSMenuItem(title: Strings.menuFoundCount(controller.foundCount), action: nil, keyEquivalent: "")
         count.isEnabled = false
         menu.addItem(count)
@@ -85,6 +95,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(entry(Strings.menuOpenConfig, #selector(openConfig)))
+        menu.addItem(entry(Strings.menuOpenQuotes, #selector(openQuotes)))
         menu.addItem(entry(Strings.menuReloadConfig, #selector(reloadConfig)))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: Strings.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -98,6 +109,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func pickPet(_ sender: NSMenuItem) { controller.setSpecies(Pets.all[sender.tag]) }
     @objc private func pickSize(_ sender: NSMenuItem) { controller.setScale(Settings.scales[sender.tag].value) }
+
+    @objc private func sayNow() { chatter.sayNow() }
+    @objc private func sayToday() { chatter.sayToday() }
+    @objc private func toggleChatter() { Settings.chatterEnabled.toggle() }
+    @objc private func toggleReminders() {
+        let turnOn = !(Settings.remindersEnabled && chatter.calendar.isAuthorized)
+        chatter.setRemindersEnabled(turnOn)
+    }
+    @objc private func openQuotes() { openInTextEdit(chatter.quotes.fileURL) }
 
     @objc private func bringBack() { controller.bringBack() }
     @objc private func hide() { controller.hideNow() }
@@ -148,13 +168,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         store.add(LaunchItem(kind: .url, name: n.isEmpty ? host : n, target: u.absoluteString))
     }
 
-    @objc private func openConfig() {
+    @objc private func openConfig() { openInTextEdit(store.fileURL) }
+
+    private func openInTextEdit(_ file: URL) {
         let textEdit = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
-        NSWorkspace.shared.open([store.fileURL], withApplicationAt: textEdit,
-                                configuration: NSWorkspace.OpenConfiguration())
+        NSWorkspace.shared.open([file], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
     }
 
     @objc private func reloadConfig() {
         if !store.load() { Alerts.show(Strings.errConfigBroken, info: Strings.errConfigBrokenInfo) }
+        chatter.reloadQuotes()
     }
 }

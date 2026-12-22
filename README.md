@@ -22,7 +22,12 @@ open build/DeskOcto.app
 | 躲藏 | 上、下、左、右四邊；隨機露出眼睛或只露觸手；往上移動時用游的 |
 | 選單列的小圖示 | 叫牠回來、叫牠去躲、更換寵物、切換大小、管理啟動項目、結束 |
 
-啟動項目存在 `~/Library/Application Support/DeskOcto/launchers.json`。
+| 隨機說話 | 每 5～10 分鐘冒出一句周星馳台詞，約三次有一次改說下一個行程 |
+| 行程提醒 | 行程開始前 10 分鐘提醒（躲著會先跑出來）；每天第一次開啟或喚醒時報今天行程 |
+
+啟動項目存在 `~/Library/Application Support/DeskOcto/launchers.json`，台詞存在同一個資料夾的 `quotes.json`（字串陣列，可自行增刪）。
+
+行事曆是透過 Mac 內建「行事曆」讀取：在「系統設定 → Internet 帳號」加入 Google 帳號，Google 行事曆就會出現在裡面。
 
 ## 檔案
 
@@ -36,6 +41,10 @@ open build/DeskOcto.app
 | `LauncherRing.swift` | 環形啟動選單 |
 | `Launcher.swift` | 啟動項目的讀寫與開啟 |
 | `StatusMenu.swift` | 選單列選單 |
+| `Chatter.swift` | 什麼時候說話、說什麼 |
+| `Quotes.swift` | 台詞檔與預設台詞 |
+| `CalendarService.swift` | 讀取 Mac 行事曆 |
+| `SpeechBubble.swift` | 頭上的對話框 |
 | `Strings.swift` | 所有介面文字與錯誤訊息 |
 
 開發用：
@@ -45,6 +54,8 @@ open build/DeskOcto.app
 .build/release/DeskOcto --export-sprites out.png
 # 讓牠很快就躲、躲幾秒就出來，方便檢查躲藏位置
 build/DeskOcto.app/Contents/MacOS/DeskOcto --quick-hide
+# 每 8～15 秒說一次話
+open build/DeskOcto.app --args --chatty
 # 啟動 3 秒後自動點一下寵物，檢查環形選單
 build/DeskOcto.app/Contents/MacOS/DeskOcto --demo-ring
 ```

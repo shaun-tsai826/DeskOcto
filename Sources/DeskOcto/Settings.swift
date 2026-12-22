@@ -15,6 +15,22 @@ enum Settings {
         set { d.set(newValue, forKey: "species") }
     }
 
+    static var chatterEnabled: Bool {
+        get { d.object(forKey: "chatter") as? Bool ?? true }
+        set { d.set(newValue, forKey: "chatter") }
+    }
+
+    static var remindersEnabled: Bool {
+        get { d.object(forKey: "reminders") as? Bool ?? true }
+        set { d.set(newValue, forKey: "reminders") }
+    }
+
+    /// 上一次報「今天行程」的日期（yyyy-MM-dd），一天只報一次。
+    static var lastSummaryDay: String? {
+        get { d.string(forKey: "lastSummaryDay") }
+        set { d.set(newValue, forKey: "lastSummaryDay") }
+    }
+
     static var scale: CGFloat {
         get { let v = d.double(forKey: "scale"); return v > 0 ? CGFloat(v) : 3 }
         set { d.set(Double(newValue), forKey: "scale") }

@@ -39,6 +39,8 @@ final class PetController {
     private let sprite: SKSpriteNode
     private let store: LauncherStore
     private let ring = LauncherRing()
+    private let bubble = SpeechBubble()
+    private var pendingSpeech: String?            // 要等牠出來、落地後才說的話
 
     private var origin: CGPoint
     private var mode: Mode = .falling(vy: 0)
@@ -236,6 +238,7 @@ final class PetController {
         if !NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) {
             bringBack()   // 螢幕拔掉或解析度改變時，把牠找回來
         }
+        updateSpeech(vf: vf)
         updateRoll(from: before)
         window.setFrameOrigin(origin)
         updateAnimation()
@@ -245,7 +248,8 @@ final class PetController {
     private func chooseNext() {
         let r = Double.random(in: 0..<1)
         let vf = screen.visibleFrame
-        if t >= nextHideAt, r < (Self.quickHide ? 1 : 0.5), let e = validEdges().randomElement() { startHide(e); return }
+        let busyTalking = bubble.isShowing || pendingSpeech != nil
+        if !busyTalking, t >= nextHideAt, r < (Self.quickHide ? 1 : 0.5), let e = validEdges().randomElement() { startHide(e); return }
         if t - awakeSince > 150, r < 0.2 { setMode(.sleep(until: t + .random(in: 12...25))); return }
         if r < 0.2 { facing = Bool.random() ? 1 : -1; setMode(.wave(until: t + 1.6)); return }
         if r < 0.85 {
@@ -275,6 +279,61 @@ final class PetController {
         ring.show(entries: entries, center: center, screenFrame: screen.visibleFrame, below: window) { [weak self] in
             guard let self else { return }
             if case .menu = self.mode { self.rest() }
+        }
+    }
+
+    // MARK: - 說話
+
+    /// 讓寵物說一句話。urgent（行程提醒）時，躲著會先出來、睡著會先醒；
+    /// 不急的話，牠在忙就回傳 false，讓呼叫的人晚點再試。
+    @discardableResult
+    func say(_ text: String, urgent: Bool) -> Bool {
+        switch mode {
+        case .idle, .walk, .wave, .landing, .sneakWalk:
+            speak(text)
+        case .sleep:
+            guard urgent else { return false }
+            awakeSince = t
+            rest()
+            speak(text)
+        case .sneakIn(let e, _, _), .peeking(let e, _, _):
+            guard urgent else { return false }
+            pendingSpeech = text
+            nextHideAt = t + 60
+            emerge(e, vf: screen.visibleFrame)
+        case .menu, .dragging, .falling, .found, .emerging:
+            guard urgent else { return false }
+            pendingSpeech = text
+        }
+        return true
+    }
+
+    private var canSpeakNow: Bool {
+        switch mode {
+        case .idle, .walk, .wave, .landing, .sneakWalk: return true
+        default: return false
+        }
+    }
+
+    /// 對話框跟著頭頂走；鑽進邊緣或打開選單時先收起來。
+    private var bubbleAnchor: CGPoint {
+        CGPoint(x: origin.x + 18 * scale, y: origin.y + CGFloat(PixelFrame.size - reachEdge) * scale + 2)
+    }
+
+    private func speak(_ text: String) {
+        bubble.show(text, anchor: bubbleAnchor, screen: screen.visibleFrame)
+        if case .idle = mode { setMode(.wave(until: t + 1.6)) }
+    }
+
+    private func updateSpeech(vf: CGRect) {
+        if let text = pendingSpeech, canSpeakNow {
+            pendingSpeech = nil
+            speak(text)
+        }
+        guard bubble.isShowing else { return }
+        switch mode {
+        case .sneakIn, .peeking, .menu: bubble.hide()
+        default: bubble.move(to: bubbleAnchor, screen: vf)
         }
     }
 

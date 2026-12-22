@@ -28,6 +28,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>讀取行事曆，讓小廢物在行程開始前提醒你。</string>
+  <key>NSCalendarsUsageDescription</key><string>讀取行事曆，讓小廢物在行程開始前提醒你。</string>
 </dict>
 </plist>
 PLIST

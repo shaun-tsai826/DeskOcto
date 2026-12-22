@@ -4,12 +4,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = LauncherStore()
     private var controller: PetController?
     private var statusMenu: StatusMenu?
+    private var chatter: Chatter?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let ok = store.load()
         let c = PetController(store: store)
         controller = c
-        statusMenu = StatusMenu(controller: c, store: store)
+        let ch = Chatter(controller: c)
+        chatter = ch
+        statusMenu = StatusMenu(controller: c, store: store, chatter: ch)
+        ch.start()
         if !ok { Alerts.show(Strings.errConfigBroken, info: Strings.errConfigBrokenInfo) }
         // 開發用：`--demo-ring` 啟動 3 秒後自動點一下寵物，方便檢查環形選單
         if CommandLine.arguments.contains("--demo-ring") {

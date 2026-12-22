@@ -15,6 +15,24 @@ enum Strings {
     static let menuReloadConfig = "重新載入設定檔"
     static let menuQuit = "結束 DeskOcto"
     static let menuPet = "更換寵物"
+    static let menuSayNow = "說句話"
+    static let menuChatter = "隨機說話"
+    static let menuReminders = "行程提醒"
+    static let menuToday = "今天有什麼行程？"
+    static let menuOpenQuotes = "用文字編輯打開台詞檔"
+
+    // 說話與行程
+    static let noQuotes = "……（台詞檔是空的）"
+    static let untitledEvent = "（沒有標題的行程）"
+    static let noEventsToday = "今天沒有行程，可以當一條快樂的鹹魚。"
+    static func nextEvent(time: String, title: String) -> String { "下一個行程：\(time) \(title)" }
+    static func reminder(minutes: Int, title: String) -> String { "\(minutes) 分鐘後：\(title)！" }
+    static func todaySummary(count: Int, time: String, title: String) -> String {
+        "今天有 \(count) 個行程，下一個是 \(time) \(title)"
+    }
+    static func todaySummaryNoneLeft(count: Int) -> String { "今天的 \(count) 個行程都結束了，辛苦了！" }
+    static let calendarDenied = "小廢物沒有讀取行事曆的權限"
+    static let calendarDeniedInfo = "請到「系統設定 → 隱私權與安全性 → 行事曆」允許 DeskOcto，再回來開啟「行程提醒」。"
     static let menuSize = "大小"
     static let sizeSmall = "小"
     static let sizeMedium = "中"
@@ -51,4 +69,6 @@ enum Strings {
     static let errConfigBroken = "設定檔格式有誤，無法讀取"
     static let errConfigBrokenInfo = "請檢查 launchers.json 的內容；修好後選「重新載入設定檔」。"
     static let errSaveFailed = "設定檔存檔失敗"
+    static let errQuotesBroken = "台詞檔格式有誤，無法讀取"
+    static let errQuotesBrokenInfo = "quotes.json 應該是一個字串陣列，例如 [\"第一句\", \"第二句\"]；修好後選「重新載入設定檔」。"
 }
