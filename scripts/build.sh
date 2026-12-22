@@ -1,5 +1,5 @@
 #!/bin/bash
-# 編譯並包成 build/DeskOcto.app（只需要 Command Line Tools，不用 Xcode）
+# 編譯並包成 build/DeskOcto.app 和 build/DeskOcto.zip（只需要 Command Line Tools，不用 Xcode）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -36,4 +36,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+
+# 把 App 和授權檔一起打包成分享用的壓縮檔
+ZIP=build/DeskOcto.zip
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+ditto "$APP" "$STAGE/DeskOcto.app"
+cp LICENSE "$STAGE/"
+rm -f "$ZIP"
+ditto -c -k "$STAGE" "$ZIP"
+
 echo "完成：$APP"
+echo "完成：$ZIP"

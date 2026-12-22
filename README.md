@@ -11,6 +11,8 @@
 open build/DeskOcto.app
 ```
 
+同時會產生分享用的 `build/DeskOcto.zip`，內含 App 和授權檔。
+
 ## 玩法
 
 | 操作 | 反應 |
