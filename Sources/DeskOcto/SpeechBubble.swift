@@ -63,8 +63,8 @@ final class SpeechBubble {
         p.contentView = v
         panel = p
         view = v
-        // 依字數決定停留時間：3 秒起跳，最多 10 秒
-        hideAt = Date().addingTimeInterval(min(10, 3 + Double(text.count) * 0.12))
+        // 依字數決定停留時間：3 秒起跳，最多 15 秒（長台詞要讀久一點）
+        hideAt = Date().addingTimeInterval(min(15, 3 + Double(text.count) * 0.12))
         move(to: anchor, screen: screen)
         p.alphaValue = 0
         p.orderFrontRegardless()
