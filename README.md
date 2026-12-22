@@ -57,6 +57,7 @@ open build/DeskOcto.app
 | `CalendarService.swift` | 讀取 Mac 行事曆 |
 | `SpeechBubble.swift` | 頭上的對話框 |
 | `Strings.swift` | 所有介面文字與錯誤訊息 |
+| `Resources/AppIcon.icns` | App icon；圖案畫在 `scripts/icon/main.swift`，改完執行 `./scripts/make-icon.sh` 重新產生 |
 
 開發用：
 
