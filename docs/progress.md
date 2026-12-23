@@ -8,8 +8,8 @@
 | 項目 | 內容 |
 |---|---|
 | 版本 | 0.5.0：風扇溫度（`SMC.swift`）、登入時自動啟動（`LoginItem.swift`） |
-| 分支 | `feature/fan-temperature-login-item`，尚未合併回 `main` |
-| 已發佈 | v0.4.0（2026-12-23）；0.5.0 尚未發佈 |
+| 分支 | `feature/fan-temperature-login-item` 已合併回 `main` |
+| 已發佈 | v0.5.0（2026-12-23） |
 | 0.3.0 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
 | 0.3.0 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過，已發佈 |
 
