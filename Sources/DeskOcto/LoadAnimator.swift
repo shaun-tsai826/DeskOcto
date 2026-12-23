@@ -40,7 +40,17 @@ struct IconFrames {
     let still: NSImage      // 靜止姿勢
     let images: [NSImage]
 
-    init(species: Species) {
+    init(species: Species, style: IconStyle = .color) {
+        if style == .mono, let icon = MonoIcon.all[species.id] {
+            let drawn = MonoIcon.levels.map(icon.image)
+            crop = CGRect(x: 0, y: 0, width: MonoIcon.width, height: MonoIcon.height)
+            still = drawn[drawn.count / 2]
+            // 沿用同樣的格數，相鄰幾格共用一張圖，速度計算就不必分兩套
+            images = (0..<LoadAnimation.frameCount).map {
+                drawn[Int((Double($0) / Double(LoadAnimation.frameCount - 1) * Double(drawn.count - 1)).rounded())]
+            }
+            return
+        }
         let frames = Self.poses.map(species.render)
         let s = PixelFrame.size
         var box = CGRect.null
@@ -70,12 +80,28 @@ final class LoadAnimator {
     private var animation = LoadAnimation()
     private var timer: Timer?
     private var lastTime = 0.0
-    private var shown: Int?
+    private var shown: NSImage?
+    private var species: Species
+    private var style: IconStyle
 
-    init(species: Species) { frames = IconFrames(species: species) }
+    init(species: Species, style: IconStyle = .color) {
+        self.species = species
+        self.style = style
+        frames = IconFrames(species: species, style: style)
+    }
 
     func setSpecies(_ species: Species) {
-        frames = IconFrames(species: species)
+        self.species = species
+        reload()
+    }
+
+    func setStyle(_ style: IconStyle) {
+        self.style = style
+        reload()
+    }
+
+    private func reload() {
+        frames = IconFrames(species: species, style: style)
         shown = nil
         timer == nil ? onFrame?(frames.still) : show()
     }
@@ -117,11 +143,11 @@ final class LoadAnimator {
         scheduleNext()
     }
 
-    /// 和上次同一格就不更新畫面。
+    /// 和上次同一張圖就不更新畫面。
     private func show() {
-        let i = animation.frame
-        guard i != shown else { return }
-        shown = i
-        onFrame?(frames.images[i])
+        let image = frames.images[animation.frame]
+        guard image !== shown else { return }
+        shown = image
+        onFrame?(image)
     }
 }

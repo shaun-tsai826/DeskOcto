@@ -24,7 +24,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         self.controller = controller
         self.store = store
         self.chatter = chatter
-        animator = LoadAnimator(species: controller.species)
+        animator = LoadAnimator(species: controller.species, style: Settings.iconStyle)
         super.init()
         menu.delegate = self
         item.button?.target = self
@@ -79,7 +79,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func updateSpecies() {
         let species = controller.species
         animator.setSpecies(species)
-        panel.setPet(animator.frames.still, accent: PanelAccent(palette: species.palette))
+        // 面板裡的寵物固定用彩色，不受圖示樣式影響
+        panel.setPet(IconFrames(species: species).still, accent: PanelAccent(palette: species.palette))
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -97,6 +98,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let anim = entry(Strings.menuLoadAnimation, #selector(toggleLoadAnimation))
         anim.state = Settings.loadAnimationEnabled ? .on : .off
         menu.addItem(anim)
+        let styleMenu = NSMenu()
+        for (i, style) in IconStyle.allCases.enumerated() {
+            let m = entry(style.name, #selector(pickIconStyle(_:)))
+            m.tag = i
+            m.state = style == Settings.iconStyle ? .on : .off
+            styleMenu.addItem(m)
+        }
+        let iconStyle = NSMenuItem(title: Strings.menuIconStyle, action: nil, keyEquivalent: "")
+        iconStyle.submenu = styleMenu
+        menu.addItem(iconStyle)
         let count = NSMenuItem(title: Strings.menuFoundCount(controller.foundCount), action: nil, keyEquivalent: "")
         count.isEnabled = false
         menu.addItem(count)
@@ -229,6 +240,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func toggleLoadAnimation() {
         Settings.loadAnimationEnabled.toggle()
         updateAnimation()
+    }
+
+    @objc private func pickIconStyle(_ sender: NSMenuItem) {
+        Settings.iconStyle = IconStyle.allCases[sender.tag]
+        animator.setStyle(Settings.iconStyle)
     }
 
     @objc private func openConfig() { openInTextEdit(store.fileURL) }

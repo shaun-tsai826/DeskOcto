@@ -31,6 +31,12 @@ enum Settings {
         set { d.set(newValue, forKey: "loadAnimation") }
     }
 
+    /// 選單列圖示的樣式。
+    static var iconStyle: IconStyle {
+        get { d.string(forKey: "iconStyle").flatMap(IconStyle.init) ?? .color }
+        set { d.set(newValue.rawValue, forKey: "iconStyle") }
+    }
+
     /// 上一次報「今天行程」的日期（yyyy-MM-dd），一天只報一次。
     static var lastSummaryDay: String? {
         get { d.string(forKey: "lastSummaryDay") }
