@@ -7,16 +7,15 @@
 
 | 項目 | 內容 |
 |---|---|
-| 正在做 | 0.3.0：選單列系統資訊面板與負載動畫 |
-| 分支 | `feature/system-monitor`（還沒合併回 `main`） |
-| `main` | 停在已發佈的 v0.2.1 |
+| 版本 | 0.3.0：選單列系統資訊面板與負載動畫，等待發佈 |
+| 分支 | `feature/system-monitor` 已合併回 `main` |
+| 已發佈 | v0.2.1 |
 | 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
-| 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過；**等使用者決定合併與發佈** |
+| 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過；**等使用者決定發佈** |
 
 ## 接下來要做的事
 
-1. 合併回 `main`：由使用者確認後再做。
-2. 發佈 Release：由使用者決定。合併並 push 到 `main` 後，執行 `./scripts/release.sh`。
+1. 發佈 Release：由使用者決定。在 `main` 執行 `./scripts/release.sh --notes 檔案`。
 
 ## 容易踩到的地方
 
