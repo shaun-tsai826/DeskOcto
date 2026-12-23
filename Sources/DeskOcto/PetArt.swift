@@ -89,7 +89,7 @@ extension Species {
 }
 
 enum Pets {
-    static let all: [Species] = [Octopus(), Jellyfish(), Slime(), Squid(), Cat(), Dog()]
+    static let all: [Species] = [Octopus(), Jellyfish(), Slime(), Squid(), Cat(), Dog(), ChocolateFrog()]
     static func find(_ id: String) -> Species { all.first { $0.id == id } ?? all[0] }
 }
 

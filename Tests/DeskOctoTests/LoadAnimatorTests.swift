@@ -40,7 +40,7 @@ import Testing
         #expect((0..<1).contains(a.phase))
     }
 
-    @Test("8.4、8.5 六種寵物都不被裁切，每一格大小相同") func framesFit() {
+    @Test("8.4、8.5 七種寵物都不被裁切，每一格大小相同") func framesFit() {
         for sp in Pets.all {
             let f = IconFrames(species: sp)
             #expect(f.images.count == LoadAnimation.frameCount)

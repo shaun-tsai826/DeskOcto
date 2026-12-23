@@ -3,7 +3,7 @@ import Testing
 @testable import DeskOcto
 
 @Suite(.serialized) struct MonoIconTests {
-    @Test("六種寵物都有白色圖示，每個姿勢都放得進畫布、寬度一致") func artwork() {
+    @Test("七種寵物都有白色圖示，每個姿勢都放得進畫布、寬度一致") func artwork() {
         for sp in Pets.all {
             guard let icon = MonoIcon.all[sp.id] else { Issue.record("缺少 \(sp.id)"); continue }
             for level in MonoIcon.levels {

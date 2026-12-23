@@ -66,6 +66,7 @@ enum Strings {
     static let petSquid = "小魷魚"
     static let petCat = "貓"
     static let petDog = "狗"
+    static let petFrog = "巧克力蛙"
 
     // 環形選單
     static let ringAdd = "新增"

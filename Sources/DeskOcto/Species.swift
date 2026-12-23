@@ -336,6 +336,132 @@ struct Dog: Species {
     }
 }
 
+/// 巧克力蛙：大頭小身體，黑糖珍珠般的大眼睛凸在頭頂，指頭圓圓的；走路時一跳一跳。
+struct ChocolateFrog: Species {
+    let id = "frog"
+    let name = Strings.petFrog
+    let palette: [UInt32] = [
+        0x00000000, 0x33180EFF, 0x9C6040FF, 0x74432BFF, 0xE3B48FFF,
+        0xFFFFFFFF, 0x1A0E10FF, 0xF2958CFF, 0xFFE066FF, 0xD6A27CFF,
+    ]
+
+    func draw(_ p: Pose, into s: inout Sketch) {
+        let jump = p.legAmp > 1 ? max(0, sin(p.legPhase)) : 0
+        let hop = Int((jump * 4).rounded())
+        let leg = max(1, p.legLen - 3)
+        let bottom = S - 2 - leg - hop
+        let feet = bottom + leg + min(hop, 2)          // 跳起來時腳往下伸
+        let hrx = 10 * p.squash, hry = 5.2 / p.squash
+        let brx = 7.5 * p.squash, bry = 5 / p.squash
+        let hcy = Double(bottom) + 0.5 - 6 / p.squash
+        let ex = Int((hrx * 0.58).rounded()), ey = Int(floor(hcy - hry * 0.9))
+        let headTop = ey - 3
+
+        // 折在兩側的後腿
+        let hx = Int((brx * 1.05).rounded())
+        for side in [-1, 1] {
+            for y in (bottom - 4)...bottom {
+                let half = [1, 2, 3, 3, 2][y - bottom + 4]
+                for dx in -half...half { s.put(mirror(hx + dx, side), y, y >= bottom - 1 ? Sketch.shade : Sketch.body) }
+            }
+            for y in bottom...feet { s.put(mirror(hx + 1, side), y, Sketch.shade) }
+            for dx in 1...3 { s.put(mirror(hx + dx, side), feet, Sketch.light) }
+        }
+
+        // 小小的身體
+        ellipse(&s, cy: Double(bottom) + 0.5 - bry * 0.6, rx: brx, ry: bry, bottom: bottom, color: Sketch.body)
+
+        // 前腳
+        for side in [-1, 1] where side != p.wave {
+            for y in (bottom - 2)...feet { s.put(mirror(3, side), y, Sketch.body); s.put(mirror(4, side), y, Sketch.body) }
+            for dx in 2...5 { s.put(mirror(dx, side), feet, Sketch.light) }
+        }
+        if p.reach {
+            for side in [-1, 1] {
+                let pat = Int((sin(p.wavePhase * 1.5 + (side > 0 ? .pi : 0)) * 1.5).rounded())
+                hand(&s, x: 3, y: headTop - 5 + pat, side: side, armTo: Int(hcy))
+            }
+        }
+
+        // 圓圓扁扁的大頭，眼睛凸在頭頂兩側；先在下緣墊一圈陰影，頭和身體才分得開
+        ellipse(&s, cy: hcy + 1, rx: hrx, ry: hry, bottom: bottom, color: Sketch.shade)
+        ellipse(&s, cy: hcy, rx: hrx, ry: hry, bottom: bottom, color: Sketch.body)
+        for side in [-1, 1] { disc(&s, x: mirror(ex, side), y: ey, r: 3, color: Sketch.body) }
+        if p.wave != 0 {
+            let sway = sin(p.wavePhase) > 0 ? 1 : 0
+            let x = Int(hrx) + 1 + sway, elbow = Int(hcy) + 4
+            hand(&s, x: x, y: Int(hcy) - 1, side: p.wave, armTo: elbow)
+            for dx in hx...(x + 1) { for dy in 0...1 { s.put(mirror(dx, p.wave), elbow + dy, Sketch.body) } }   // 接到肩膀
+        }
+        face(&s, p, ex: ex, ey: ey, hcy: hcy, hry: hry, hrx: hrx)
+        s.effects(top: headTop, rx: hrx, pose: p)
+    }
+
+    private func face(_ s: inout Sketch, _ p: Pose, ex: Int, ey: Int, hcy: Double, hry: Double, hrx: Double) {
+        for side in [-1, 1] {
+            let x = mirror(ex, side) + p.look
+            switch p.eyes {
+            case .open:
+                disc(&s, x: x, y: ey, r: 2, color: Sketch.pupil)
+                for (dx, dy) in [(-1, -1), (0, -1), (-1, 0)] { s.put(x + dx, ey + dy, Sketch.white) }
+                s.put(x + 1, ey + 1, Sketch.shade)               // 珍珠下緣的反光
+            case .closed:
+                for (dx, dy) in [(-2, 0), (-1, 1), (0, 1), (1, 1), (2, 0)] { s.put(x + dx, ey + dy, Sketch.pupil) }
+            case .wide:
+                disc(&s, x: x, y: ey, r: 2, color: Sketch.white)
+                for dy in -1...1 { for dx in -1...1 { s.put(x + dx, ey + dy, Sketch.pupil) } }
+                s.put(x - 1, ey - 1, Sketch.white)
+            }
+            for dx in 0...1 {
+                let bx = mirror(ex + 1 + dx, side) + p.look, by = ey + 4
+                if s.isBody(bx, by) { s.put(bx, by, Sketch.blush) }
+            }
+        }
+        // 寬寬的微笑，嘴角在眼睛正下方
+        let my = Int(floor(hcy + hry * 0.3))
+        for y in (my + 1)..<(S - 1) {   // 淺色的下巴
+            for x in 1..<(S - 1) {
+                let dx = (Double(x) + 0.5 - s.cx) / (hrx * 0.72), dy = (Double(y) + 0.5 - hcy) / (hry * 0.95)
+                if dx * dx + dy * dy <= 1 { s.put(x, y, Sketch.accent) }
+            }
+        }
+        for side in [-1, 1] {
+            if p.exclaim {
+                for dy in 0...1 { s.put(mirror(0, side), my - 1 + dy, Sketch.outline) }
+            } else {
+                let w = max(3, Int(hrx * 0.5))
+                for dx in 0...w { s.put(mirror(dx, side) + p.look, dx == w ? my - 1 : my, Sketch.outline) }
+            }
+        }
+    }
+
+    /// 從中線往外數第 dx 格；side 是 -1 左、1 右。
+    private func mirror(_ dx: Int, _ side: Int) -> Int { side < 0 ? 17 - dx : 18 + dx }
+
+    private func disc(_ s: inout Sketch, x: Int, y: Int, r: Int, color: UInt8) {
+        for dy in -r...r { for dx in -r...r where abs(dx) + abs(dy) < r * 2 { s.put(x + dx, y + dy, color) } }
+    }
+
+    private func ellipse(_ s: inout Sketch, cy: Double, rx: Double, ry: Double, bottom: Int, color: UInt8) {
+        for y in 1...bottom {
+            for x in 1..<(S - 1) {
+                let dx = (Double(x) + 0.5 - s.cx) / rx, dy = (Double(y) + 0.5 - cy) / ry
+                if dx * dx + dy * dy <= 1 { s.put(x, y, color) }
+            }
+        }
+    }
+
+    /// 往上伸的手，三根指頭的末端是圓吸盤。
+    private func hand(_ s: inout Sketch, x: Int, y: Int, side: Int, armTo: Int) {
+        for yy in y...max(y, armTo) { for dx in 0...1 { s.put(mirror(x + dx, side), yy, Sketch.body) } }
+        for (dx, dy, c) in [(-1, -1, Sketch.body), (2, -1, Sketch.body), (0, -1, Sketch.body), (1, -1, Sketch.body),
+                            (-2, -2, Sketch.light), (3, -2, Sketch.light), (0, -2, Sketch.body), (1, -2, Sketch.body),
+                            (0, -3, Sketch.light), (1, -3, Sketch.light)] {
+            s.put(mirror(x + dx, side), y + dy, c)
+        }
+    }
+}
+
 // MARK: - 縮成球滾動
 
 /// 圓滾滾的球：身體的光影固定不轉，耳朵、尾巴、臉跟著角度轉。
