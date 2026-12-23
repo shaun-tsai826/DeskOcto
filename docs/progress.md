@@ -9,7 +9,7 @@
 |---|---|
 | 版本 | 0.6.0：說話頻率（`Chatter.swift`）、台詞避免重複（`Quotes.swift`） |
 | 分支 | 直接在 `main` 上開發 |
-| 已發佈 | v0.5.0（2026-12-23）；0.6.0 準備發佈 |
+| 已發佈 | v0.6.0（2026-12-23） |
 | 0.3.0 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
 | 0.3.0 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過，已發佈 |
 
