@@ -40,9 +40,25 @@ final class RoastStore {
     /// 回傳 false 代表檔案存在但格式有誤。
     @discardableResult
     func load() -> Bool {
-        guard let all = file.load(defaults: Self.defaults) else { return false }
+        let isNew = !file.exists
+        guard var all = file.load(defaults: Self.defaults) else { return false }
+        let delivered = isNew ? Self.packs.count : Settings.roastPacksDelivered
+        if delivered < Self.packs.count {
+            all = Self.adding(Self.packs[max(0, delivered)...], to: all)
+            // 存檔失敗就不記，下次啟動再補
+            if file.save(all) { Settings.roastPacksDelivered = Self.packs.count }
+        } else if isNew, file.exists {
+            Settings.roastPacksDelivered = delivered
+        }
         lines = all.mapValues { $0.filter { !$0.isBlank } }
         return true
+    }
+
+    /// 把新的內建句子接在使用者的詞庫後面；已經有的不重複加，使用者改過的內容不動。
+    static func adding(_ packs: ArraySlice<[String: [String]]>, to lines: [String: [String]]) -> [String: [String]] {
+        packs.reduce(lines) { result, pack in
+            result.merging(pack) { old, new in old + new.filter { !old.contains($0) } }
+        }
     }
 
     func random(for state: UsageState) -> String? {
@@ -79,7 +95,11 @@ final class RoastStore {
         return out.trimmingCharacters(in: .whitespaces)
     }
 
-    static let defaults: [String: [String]] = [
+    /// 依版本分批的內建句子。要增加句子時，在最後面加一批，不要改舊的，已經有詞庫檔的使用者才收得到。
+    static let packs = [pack1, pack2]
+    static let defaults = adding(packs[...], to: [:])
+
+    static let pack1: [String: [String]] = [
         "發呆": [
             "{發呆}沒動了。你是在思考，還是單純當機？",
             "螢幕亮了{發呆}給空氣看，電費都比你有貢獻。",

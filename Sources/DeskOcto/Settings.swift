@@ -38,6 +38,12 @@ enum Settings {
         set { d.set(newValue, forKey: "roast") }
     }
 
+    /// roasts.json 已經收到幾批內建句子；0.7.0 還沒有這個紀錄，當時只有第一批。
+    static var roastPacksDelivered: Int {
+        get { d.object(forKey: "roastPacks") as? Int ?? 1 }
+        set { d.set(newValue, forKey: "roastPacks") }
+    }
+
     /// 每個情境最近說過的嘲諷（填入狀態之前的原句），用來避免重複。
     static var recentRoasts: [String: [String]] {
         get { d.dictionary(forKey: "recentRoasts") as? [String: [String]] ?? [:] }

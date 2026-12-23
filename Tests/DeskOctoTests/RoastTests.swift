@@ -27,6 +27,14 @@ import Testing
         }
     }
 
+    @Test("新的一批句子接在後面；使用者自己加的保留，刪掉的不會回來") func packs() {
+        let mine = ["通用": ["我自己寫的"], "深夜": ["舊句"]]
+        let out = RoastStore.adding([["通用": ["新句", "我自己寫的"], "遊戲": ["新遊戲句"]]], to: mine)
+        #expect(out == ["通用": ["我自己寫的", "新句"], "深夜": ["舊句"], "遊戲": ["新遊戲句"]])
+        let total = RoastStore.packs.map { $0.values.map(\.count).reduce(0, +) }.reduce(0, +)
+        #expect(RoastStore.defaults.values.map(\.count).reduce(0, +) == total)   // 各批之間沒有重複
+    }
+
     @Test("記號換成當下的狀態；缺資料的句子不會被挑到") func fill() {
         #expect(RoastStore.fill("{App} 開了{多久}，CPU {CPU}", full) == "Xcode 開了 3 小時 20 分鐘，CPU 91%")
         #expect(RoastStore.fill("{幾點}了", full) == "半夜 2 點了")

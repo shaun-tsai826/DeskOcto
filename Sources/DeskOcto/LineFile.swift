@@ -9,23 +9,28 @@ struct LineFile<Content: Codable> {
         url = base.appendingPathComponent("DeskOcto", isDirectory: true).appendingPathComponent(name)
     }
 
+    var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
+
     /// 檔案不存在就用預設內容建立一份；回傳 nil 代表檔案存在但格式有誤。
     func load(defaults: Content) -> Content? {
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        guard exists else {
             save(defaults)
             return defaults
         }
         return (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Content.self, from: $0) }
     }
 
-    private func save(_ content: Content) {
+    @discardableResult
+    func save(_ content: Content) -> Bool {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let enc = JSONEncoder()
             enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
             try enc.encode(content).write(to: url, options: .atomic)
+            return true
         } catch {
             Alerts.show(Strings.errSaveFailed, info: error.localizedDescription)
+            return false
         }
     }
 }

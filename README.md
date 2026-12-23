@@ -44,7 +44,7 @@ open build/DeskOcto.app
 
 啟動項目存在 `~/Library/Application Support/DeskOcto/launchers.json`，台詞存在同一個資料夾的 `quotes.json`（字串陣列，可自行增刪）。
 
-嘲諷詞庫是同一個資料夾的 `roasts.json`，依情境分類，可自行增刪；句子裡的 `{App}`、`{多久}`、`{次數}`、`{發呆}`、`{幾點}`、`{CPU}`、`{行程}` 會換成當下的狀態。嘲諷模式只看 App 名稱，不讀視窗標題、內容或按鍵；使用狀態不存檔、不外傳，也不需要額外權限。
+嘲諷詞庫是同一個資料夾的 `roasts.json`，依情境分類，可自行增刪；句子裡的 `{App}`、`{多久}`、`{次數}`、`{發呆}`、`{幾點}`、`{CPU}`、`{行程}` 會換成當下的狀態。更新 App 時，新的內建句子會自動補進去，不會動到你改過或刪掉的句子。嘲諷模式只看 App 名稱，不讀視窗標題、內容或按鍵；使用狀態不存檔、不外傳，也不需要額外權限。
 
 系統資訊只在當下顯示，不存檔、不外傳。記憶體壓力是近似值，可能和「活動監視器」不同。
 
@@ -59,7 +59,7 @@ open build/DeskOcto.app
 | 檔案 | 內容 |
 |---|---|
 | `PetArt.swift` | 姿勢、像素畫布、共用畫法、寵物清單 |
-| `Species.swift` | 章魚、水母、史萊姆、小魷魚、貓、狗（新增寵物就加在這裡） |
+| `Species.swift` | 章魚、水母、史萊姆、小魷魚、貓、狗、巧克力蛙（新增寵物就加在這裡） |
 | `Settings.swift` | 寵物種類與大小的偏好設定 |
 | `PetController.swift` | 狀態機、移動、捉迷藏、動畫 |
 | `PetWindow.swift` | 透明浮動視窗、點擊與拖曳判斷 |
@@ -79,6 +79,7 @@ open build/DeskOcto.app
 | `Chatter.swift` | 什麼時候說話、說什麼 |
 | `Quotes.swift` | 台詞檔與預設台詞 |
 | `Roasts.swift` | 嘲諷的情境判斷與預設詞庫 |
+| `RoastPack2.swift` | 0.8.0 新增的嘲諷句子 |
 | `UsageTracker.swift` | 目前用哪個 App、用了多久、發呆多久 |
 | `LineFile.swift` | 台詞檔的讀寫 |
 | `CalendarService.swift` | 讀取 Mac 行事曆 |
