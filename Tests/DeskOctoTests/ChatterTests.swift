@@ -26,6 +26,12 @@ import Testing
         #expect(Set(said).count == 50)
     }
 
+    @Test("嘲諷模式約八成嘲諷、兩成電影台詞；沒開就不嘲諷") func roastShare() {
+        let rolls = (0..<100).map { (Double($0) + 0.5) / 100 }
+        #expect(rolls.filter { Chatter.shouldRoast(enabled: true, roll: $0) }.count == 80)
+        #expect(!rolls.contains { Chatter.shouldRoast(enabled: false, roll: $0) })
+    }
+
     @Test("詞庫很小、有重複句或是空的，也能正常運作") func smallLists() {
         var recent: [String] = []
         #expect(QuoteStore.pick(from: [], recent: &recent) == nil)

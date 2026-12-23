@@ -32,6 +32,18 @@ enum Settings {
         set { d.set(newValue, forKey: "recentQuotes") }
     }
 
+    /// 嘲諷模式：說話時改成依使用狀態嗆人，預設關閉。
+    static var roastEnabled: Bool {
+        get { d.bool(forKey: "roast") }
+        set { d.set(newValue, forKey: "roast") }
+    }
+
+    /// 每個情境最近說過的嘲諷（填入狀態之前的原句），用來避免重複。
+    static var recentRoasts: [String: [String]] {
+        get { d.dictionary(forKey: "recentRoasts") as? [String: [String]] ?? [:] }
+        set { d.set(newValue, forKey: "recentRoasts") }
+    }
+
     static var remindersEnabled: Bool {
         get { d.object(forKey: "reminders") as? Bool ?? true }
         set { d.set(newValue, forKey: "reminders") }

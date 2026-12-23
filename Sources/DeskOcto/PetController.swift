@@ -308,7 +308,7 @@ final class PetController {
         return true
     }
 
-    private var canSpeakNow: Bool {
+    var canSpeakNow: Bool {
         switch mode {
         case .idle, .walk, .wave, .landing, .sneakWalk: return true
         default: return false

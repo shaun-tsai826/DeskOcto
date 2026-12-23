@@ -3,24 +3,14 @@ import Foundation
 /// 隨機台詞，存在 ~/Library/Application Support/DeskOcto/quotes.json（字串陣列，可自行增刪）。
 final class QuoteStore {
     private(set) var quotes: [String] = []
-    let fileURL: URL
-
-    init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        fileURL = base.appendingPathComponent("DeskOcto", isDirectory: true).appendingPathComponent("quotes.json")
-    }
+    private let file = LineFile<[String]>(name: "quotes.json")
+    var fileURL: URL { file.url }
 
     /// 回傳 false 代表檔案存在但格式有誤。
     @discardableResult
     func load() -> Bool {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            quotes = Self.defaults
-            save()
-            return true
-        }
-        guard let data = try? Data(contentsOf: fileURL),
-              let list = try? JSONDecoder().decode([String].self, from: data) else { return false }
-        quotes = list.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard let list = file.load(defaults: Self.defaults) else { return false }
+        quotes = list.filter { !$0.isBlank }
         return true
     }
 
@@ -39,18 +29,6 @@ final class QuoteStore {
         guard let quote = all.subtracting(recent).randomElement() else { return nil }
         recent.append(quote)
         return quote
-    }
-
-    private func save() {
-        do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
-            let enc = JSONEncoder()
-            enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-            try enc.encode(quotes).write(to: fileURL, options: .atomic)
-        } catch {
-            Alerts.show(Strings.errSaveFailed, info: error.localizedDescription)
-        }
     }
 
     /// 周星馳電影的經典台詞（台配版用字為主，可以直接改 quotes.json）。

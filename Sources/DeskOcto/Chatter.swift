@@ -30,13 +30,19 @@ final class Chatter {
     /// 開發用：`--chatty` 讓牠每 8～15 秒就說一次話。
     private static let chatty = CommandLine.arguments.contains("--chatty")
     private static let remindBefore: TimeInterval = 10 * 60
-    private static let calendarLineChance = 0.33
+    /// 嘲諷模式開著時，說嘲諷的比例；其餘說電影台詞。
+    static let roastShare = 0.8
+    /// 說幾句話之後，才穿插一次下一個行程。
+    static let linesBetweenEvents = 4...6
 
     private let controller: PetController
     let quotes = QuoteStore()
+    let roasts = RoastStore()
+    private let usage = UsageTracker()
     let calendar = CalendarService()
     private var timer: Timer?
     private var nextChatAt = Date()
+    private var linesUntilEvent = Int.random(in: linesBetweenEvents)
     private var reminded = Set<String>()
     private let timeFormat: DateFormatter = {
         let f = DateFormatter()
@@ -49,7 +55,8 @@ final class Chatter {
     }
 
     func start() {
-        if !quotes.load() { Alerts.show(Strings.errQuotesBroken, info: Strings.errQuotesBrokenInfo) }
+        reloadLines()
+        usage.start()
         scheduleNextChat()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
@@ -67,13 +74,25 @@ final class Chatter {
     // MARK: - 選單用
 
     func sayNow() {
-        if let q = quotes.random() { controller.say(q, urgent: true) }
+        controller.say(randomLine(), urgent: true)
     }
 
     func sayToday() {
         guard ensureCalendar() else { return }
         controller.say(todaySummary(), urgent: true)
     }
+
+    /// 打開時馬上嗆一句，也一併打開「隨機說話」，否則之後不會再開口。
+    func setRoastEnabled(_ on: Bool) {
+        Settings.roastEnabled = on
+        guard on else { return }
+        Settings.chatterEnabled = true
+        controller.say(roastLine(), urgent: true)
+        scheduleNextChat()
+    }
+
+    /// 選單列每 2 秒讀到的 CPU 使用率。
+    func updateCPU(_ percent: Double) { usage.cpu = percent }
 
     /// 換頻率後重新計時，馬上生效。
     func setFrequency(_ f: ChatFrequency) {
@@ -86,8 +105,9 @@ final class Chatter {
         if on { _ = ensureCalendar() }
     }
 
-    func reloadQuotes() {
+    func reloadLines() {
         if !quotes.load() { Alerts.show(Strings.errQuotesBroken, info: Strings.errQuotesBrokenInfo) }
+        if !roasts.load() { Alerts.show(Strings.errRoastsBroken, info: Strings.errRoastsBrokenInfo) }
     }
 
     /// 還沒授權就請求；被拒絕過就打開系統設定的行事曆權限頁。
@@ -108,23 +128,42 @@ final class Chatter {
     // MARK: - 每 5 秒檢查一次
 
     private func tick() {
+        usage.tick()
         if Settings.remindersEnabled { checkReminders() }
         guard Settings.chatterEnabled, Date() >= nextChatAt else { return }
-        if controller.say(chatLine(), urgent: false) { scheduleNextChat() }
-        else { nextChatAt = Date().addingTimeInterval(20) }   // 牠在忙（躲著、睡覺、被拖著），等一下再說
+        // 牠在忙（躲著、睡覺、被拖著），等一下再說；先確認再挑句子，免得沒說出口的也算說過
+        guard controller.canSpeakNow else { nextChatAt = Date().addingTimeInterval(20); return }
+        controller.say(chatLine(), urgent: false)
+        scheduleNextChat()
     }
 
     private func scheduleNextChat() {
         nextChatAt = Date().addingTimeInterval(Self.chatty ? .random(in: 8...15) : .random(in: Settings.chatFrequency.interval))
     }
 
-    /// 平常說話：大約三次有一次改說下一個行程。
+    /// 平常說話：大約每說 5 句，穿插一次下一個行程。
     private func chatLine() -> String {
-        if Settings.remindersEnabled, Double.random(in: 0..<1) < Self.calendarLineChance,
-           let e = calendar.nextTimedEventToday() {
+        if Settings.remindersEnabled, linesUntilEvent <= 0, let e = calendar.nextTimedEventToday() {
+            linesUntilEvent = Int.random(in: Self.linesBetweenEvents)
             return Strings.nextEvent(time: timeFormat.string(from: e.startDate), title: title(e))
         }
-        return quotes.random() ?? Strings.noQuotes
+        linesUntilEvent -= 1
+        return randomLine()
+    }
+
+    /// `roll` 是 0～1 的亂數。
+    static func shouldRoast(enabled: Bool, roll: Double) -> Bool { enabled && roll < roastShare }
+
+    /// 嘲諷模式大多說嘲諷，偶爾說電影台詞；沒開就只說電影台詞。
+    private func randomLine() -> String {
+        Self.shouldRoast(enabled: Settings.roastEnabled, roll: .random(in: 0..<1))
+            ? roastLine() : quotes.random() ?? Strings.noQuotes
+    }
+
+    private func roastLine() -> String {
+        let next = Settings.remindersEnabled ? calendar.nextTimedEventToday() : nil
+        let minutes = next.map { max(1, Int(($0.startDate.timeIntervalSinceNow / 60).rounded(.up))) }
+        return roasts.random(for: usage.state(minutesToEvent: minutes)) ?? Strings.noRoasts
     }
 
     private func checkReminders() {

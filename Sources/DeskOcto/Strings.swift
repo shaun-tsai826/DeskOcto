@@ -22,6 +22,7 @@ enum Strings {
     static let chatNormal = "普通（5～10 分鐘）"
     static let chatOften = "常常（2～4 分鐘）"
     static let chatNonstop = "唐僧（30～60 秒）"
+    static let menuRoast = "嘲諷模式"
     static let menuReminders = "行程提醒"
     static let menuLoadAnimation = "負載動畫"
     static let menuLoginItem = "登入時自動啟動"
@@ -30,9 +31,19 @@ enum Strings {
     static let iconStyleMono = "白色 8bit"
     static let menuToday = "今天有什麼行程？"
     static let menuOpenQuotes = "用文字編輯打開台詞檔"
+    static let menuOpenRoasts = "用文字編輯打開嘲諷詞庫"
 
     // 說話與行程
     static let noQuotes = "……（台詞檔是空的）"
+    static let noRoasts = "……（嘲諷詞庫是空的，算你走運）"
+    static func duration(minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        if h == 0 { return " \(m) 分鐘" }
+        return m == 0 ? " \(h) 小時" : " \(h) 小時 \(m) 分鐘"
+    }
+    static func hour(_ h: Int) -> String {
+        h < 5 ? "半夜 \(h == 0 ? 12 : h) 點" : " \(h) 點"
+    }
     static let untitledEvent = "（沒有標題的行程）"
     static let noEventsToday = "今天沒有行程，可以當一條快樂的鹹魚。"
     static func nextEvent(time: String, title: String) -> String { "下一個行程：\(time) \(title)" }
@@ -124,6 +135,8 @@ enum Strings {
     static let errConfigBroken = "設定檔格式有誤，無法讀取"
     static let errConfigBrokenInfo = "請檢查 launchers.json 的內容；修好後選「重新載入設定檔」。"
     static let errSaveFailed = "設定檔存檔失敗"
+    static let errRoastsBroken = "嘲諷詞庫格式有誤，無法讀取"
+    static let errRoastsBrokenInfo = "roasts.json 應該是「情境」對應「一串句子」，例如 {\"通用\": [\"第一句\", \"第二句\"]}；修好後選「重新載入設定檔」。"
     static let errQuotesBroken = "台詞檔格式有誤，無法讀取"
     static let errQuotesBrokenInfo = "quotes.json 應該是一個字串陣列，例如 [\"第一句\", \"第二句\"]；修好後選「重新載入設定檔」。"
 }

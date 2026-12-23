@@ -40,7 +40,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         panel.onVisibilityChange = { [weak self] in self?.monitor.isDetailed = $0 }
         monitor.onUpdate = { [weak self] s in
             self?.panel.update(s)
-            if case .value(let cpu) = s.cpu { self?.animator.load = cpu.total }
+            if case .value(let cpu) = s.cpu {
+                self?.animator.load = cpu.total
+                self?.chatter.updateCPU(cpu.total)
+            }
         }
         monitor.start()
         // 選了選單項目就先收起面板，免得擋住接著跳出的視窗
@@ -102,6 +105,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let freq = NSMenuItem(title: Strings.menuChatFrequency, action: nil, keyEquivalent: "")
         freq.submenu = freqMenu
         menu.addItem(freq)
+        let roast = entry(Strings.menuRoast, #selector(toggleRoast))
+        roast.state = Settings.roastEnabled ? .on : .off
+        menu.addItem(roast)
         let rem = entry(Strings.menuReminders, #selector(toggleReminders))
         rem.state = Settings.remindersEnabled && chatter.calendar.isAuthorized ? .on : .off
         menu.addItem(rem)
@@ -178,6 +184,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(entry(Strings.menuOpenConfig, #selector(openConfig)))
         menu.addItem(entry(Strings.menuOpenQuotes, #selector(openQuotes)))
+        menu.addItem(entry(Strings.menuOpenRoasts, #selector(openRoasts)))
         menu.addItem(entry(Strings.menuReloadConfig, #selector(reloadConfig)))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: Strings.menuQuit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -202,6 +209,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let turnOn = !(Settings.remindersEnabled && chatter.calendar.isAuthorized)
         chatter.setRemindersEnabled(turnOn)
     }
+    @objc private func toggleRoast() { chatter.setRoastEnabled(!Settings.roastEnabled) }
+    @objc private func openRoasts() { openInTextEdit(chatter.roasts.fileURL) }
     @objc private func openQuotes() { openInTextEdit(chatter.quotes.fileURL) }
 
     @objc private func bringBack() { controller.bringBack() }
@@ -274,6 +283,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func reloadConfig() {
         if !store.load() { Alerts.show(Strings.errConfigBroken, info: Strings.errConfigBrokenInfo) }
-        chatter.reloadQuotes()
+        chatter.reloadLines()
     }
 }
