@@ -32,11 +32,17 @@ open build/DeskOcto.app
 | 點一下 | 冒出一圈 App／網址，選一個打開 |
 | 牠躲在螢幕邊緣探頭時點牠 | 「被找到了！」然後跑出來 |
 | 躲藏 | 上、下、左、右四邊；隨機露出眼睛或只露觸手；往上移動時用游的 |
-| 選單列的小圖示 | 叫牠回來、叫牠去躲、更換寵物、切換大小、管理啟動項目、結束 |
+| 左鍵點選單列的小圖示 | 打開系統資訊面板：CPU、記憶體、儲存空間、電池、網路，每 2 秒更新，顏色跟著寵物 |
+| 右鍵點小圖示，或按面板上的漢堡按鈕 | 設定選單：叫牠回來、叫牠去躲、更換寵物、切換大小、管理啟動項目、結束 |
+| 選單列的小圖示會伸縮 | CPU 越忙，伸縮越快；可在設定選單關閉「負載動畫」 |
 | 隨機說話 | 每 5～10 分鐘冒出一句周星馳台詞，約三次有一次改說下一個行程 |
 | 行程提醒 | 行程開始前 10 分鐘提醒（躲著會先跑出來）；每天第一次開啟或喚醒時報今天行程 |
 
 啟動項目存在 `~/Library/Application Support/DeskOcto/launchers.json`，台詞存在同一個資料夾的 `quotes.json`（字串陣列，可自行增刪）。
+
+系統資訊只在當下顯示，不存檔、不外傳。記憶體壓力是近似值，可能和「活動監視器」不同。
+
+小圖示沒有伸縮時，請檢查「系統設定 → 輔助使用 → 動態效果」：開啟「減少動態效果」時，圖示會停住不動。
 
 行事曆是透過 Mac 內建「行事曆」讀取：在「系統設定 → Internet 帳號」加入 Google 帳號，Google 行事曆就會出現在裡面。
 
@@ -51,7 +57,14 @@ open build/DeskOcto.app
 | `PetWindow.swift` | 透明浮動視窗、點擊與拖曳判斷 |
 | `LauncherRing.swift` | 環形啟動選單 |
 | `Launcher.swift` | 啟動項目的讀寫與開啟 |
-| `StatusMenu.swift` | 選單列選單 |
+| `StatusMenu.swift` | 選單列圖示的左右鍵與設定選單 |
+| `StatsPanel.swift` | 系統資訊面板的畫面 |
+| `StatSection.swift` | 面板每一區的文字與像素圖示 |
+| `PanelAccent.swift` | 從寵物調色盤算出面板的顏色 |
+| `SystemMonitor.swift` | 每 2 秒取樣一次；面板關著時只讀 CPU |
+| `SystemReader.swift` | 向 macOS 讀取系統資訊 |
+| `SystemStats.swift` | 系統資訊的資料結構、計算與單位 |
+| `LoadAnimator.swift` | 選單列圖示隨 CPU 伸縮的動畫 |
 | `Chatter.swift` | 什麼時候說話、說什麼 |
 | `Quotes.swift` | 台詞檔與預設台詞 |
 | `CalendarService.swift` | 讀取 Mac 行事曆 |
@@ -62,8 +75,10 @@ open build/DeskOcto.app
 開發用：
 
 ```bash
+# 執行自動化測試（測試在 Tests/DeskOctoTests/）
+swift test
 # 把每種寵物的各種姿勢排成一張圖
-.build/release/DeskOcto --export-sprites out.png
+build/DeskOcto.app/Contents/MacOS/DeskOcto --export-sprites out.png
 # 讓牠很快就躲、躲幾秒就出來，方便檢查躲藏位置
 build/DeskOcto.app/Contents/MacOS/DeskOcto --quick-hide
 # 每 8～15 秒說一次話
