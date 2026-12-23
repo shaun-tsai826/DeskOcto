@@ -7,15 +7,18 @@
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | 0.4.0：選單列圖示可選彩色或白色 8bit（圖案在 `MonoIcon.swift`） |
-| 分支 | `feature/system-monitor` 已合併回 `main` |
-| 已發佈 | v0.4.0（2026-12-23） |
+| 版本 | 0.5.0：風扇溫度（`SMC.swift`）、登入時自動啟動（`LoginItem.swift`） |
+| 分支 | `feature/fan-temperature-login-item`，尚未合併回 `main` |
+| 已發佈 | v0.4.0（2026-12-23）；0.5.0 尚未發佈 |
 | 0.3.0 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
 | 0.3.0 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過，已發佈 |
 
 ## 接下來要做的事
 
-0.4.0 已結束，等使用者提出下一個功能。
+0.5.0 的「風扇溫度」和「登入時自動啟動」（需求 12、13）已完成，使用者在 Intel MBP 上試用沒問題。還沒確認：
+
+- 重新登入後，DeskOcto 會不會自動啟動。
+- 在 M4 Mac mini 上，風扇溫度是否顯示「此機型不支援」。
 
 ## 容易踩到的地方
 
