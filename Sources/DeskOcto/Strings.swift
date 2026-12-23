@@ -19,6 +19,7 @@ enum Strings {
     static let menuChatter = "隨機說話"
     static let menuReminders = "行程提醒"
     static let menuLoadAnimation = "負載動畫"
+    static let menuLoginItem = "登入時自動啟動"
     static let menuIconStyle = "圖示樣式"
     static let iconStyleColor = "彩色"
     static let iconStyleMono = "白色 8bit"
@@ -86,6 +87,11 @@ enum Strings {
     static let statBatteryCharging = "充電中"
     static let statBatteryDraining = "使用電池"
     static let statBatteryPlugged = "已接電源"
+    static let statFan = "風扇溫度"
+    static let statFanLeft = "左風扇"
+    static let statFanRight = "右風扇"
+    static func statFanAverage(_ celsius: Double) -> String { "平均 \(StatFormat.temperature(celsius))" }
+    static let statFanUnsupported = "此機型不支援"
     static let statNetwork = "網路"
     static let statNetworkNone = "未連線"
     static let statNetworkWiFi = "Wi-Fi"
@@ -96,7 +102,15 @@ enum Strings {
     static let statNetworkUp = "上傳"
     static let statNetworkDown = "下載"
 
+    // 登入時自動啟動
+    static let loginItemApproval = "還需要你在系統設定允許"
+    static let loginItemApprovalInfo = "按「好」後會打開「登入項目與延伸功能」，請把 DeskOcto 打開。"
+
     // 錯誤訊息
+    static let errLoginItem = "無法變更「登入時自動啟動」"
+    static func errLoginItemInfo(_ reason: String) -> String {
+        "請確認 DeskOcto 放在「應用程式」資料夾後再試一次。\n系統訊息：\(reason)"
+    }
     static let errInvalidURL = "網址格式不正確"
     static let errInvalidURLInfo = "請輸入像 https://github.com 這樣的網址。"
     static func errAppNotFound(_ name: String) -> String { "找不到「\(name)」" }

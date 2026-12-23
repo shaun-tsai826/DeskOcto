@@ -98,6 +98,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let anim = entry(Strings.menuLoadAnimation, #selector(toggleLoadAnimation))
         anim.state = Settings.loadAnimationEnabled ? .on : .off
         menu.addItem(anim)
+        let login = entry(Strings.menuLoginItem, #selector(toggleLoginItem))
+        login.state = LoginItem.isEnabled ? .on : .off
+        menu.addItem(login)
         let styleMenu = NSMenu()
         for (i, style) in IconStyle.allCases.enumerated() {
             let m = entry(style.name, #selector(pickIconStyle(_:)))
@@ -241,6 +244,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         Settings.loadAnimationEnabled.toggle()
         updateAnimation()
     }
+
+    @objc private func toggleLoginItem() { LoginItem.toggle() }
 
     @objc private func pickIconStyle(_ sender: NSMenuItem) {
         Settings.iconStyle = IconStyle.allCases[sender.tag]

@@ -16,7 +16,7 @@ struct StatSection: Equatable {
     var graphic = Graphic.none
 
     static func all(from s: SystemSnapshot) -> [StatSection] {
-        [cpu(s), memory(s.memory), disk(s.disk), battery(s.battery), network(s.network, speed: s.speed)]
+        [cpu(s), memory(s.memory), disk(s.disk), battery(s.battery), fans(s.fans), network(s.network, speed: s.speed)]
     }
 
     private static func placeholder<T>(_ r: Reading<T>) -> String {
@@ -75,6 +75,19 @@ struct StatSection: Equatable {
         return s
     }
 
+    private static func fans(_ r: Reading<FanInfo>) -> StatSection {
+        var s = StatSection(icon: .fan, title: Strings.statFan, value: placeholder(r))
+        guard case .value(let f) = r else { return s }
+        guard case .installed(let left, let right) = f else {
+            s.value = Strings.statFanUnsupported
+            return s
+        }
+        let text = { (v: Double?) in v.map(StatFormat.temperature) ?? Strings.statUnavailable }
+        s.value = FanInfo.average(left, right).map(Strings.statFanAverage) ?? Strings.statUnavailable
+        s.rows = [StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
+        return s
+    }
+
     private static func network(_ r: Reading<NetworkInfo>, speed: NetworkSpeed?) -> StatSection {
         var s = StatSection(icon: .network, title: Strings.statNetwork, value: placeholder(r))
         guard case .value(let n) = r else { return s }
@@ -97,7 +110,7 @@ struct StatSection: Equatable {
 
 /// 12×12 的單色像素圖示，「#」是有顏色的格子。
 enum PixelIcon: CaseIterable {
-    case cpu, memory, disk, battery, network
+    case cpu, memory, disk, battery, fan, network
 
     var rows: [String] {
         switch self {
@@ -113,6 +126,9 @@ enum PixelIcon: CaseIterable {
         case .battery: return [
             "............", "............", "###########.", "#.........#.", "#.##.##...##", "#.##.##...##",
             "#.##.##...##", "#.##.##...##", "#.........#.", "###########.", "............", "............"]
+        case .fan: return [
+            "............", "..####......", "..#####.....", "...####..##.", "....##..####", "....########",
+            "########....", "####..##....", ".##..####...", ".....#####..", "......####..", "............"]
         case .network: return [
             "............", "...######...", ".##......##.", "#..........#", "...######...", "..#......#..",
             "............", "....####....", "............", ".....##.....", ".....##.....", "............"]

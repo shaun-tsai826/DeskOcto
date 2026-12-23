@@ -10,6 +10,7 @@ protocol SystemReading {
     func memory() -> MemoryInfo?
     func disk() -> DiskInfo?
     func battery() -> BatteryInfo?
+    func fans() -> FanInfo?
     func network() -> NetworkInfo?
 }
 
@@ -86,6 +87,32 @@ struct MacSystemReader: SystemReading {
             state = s[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue ? .pluggedIn : .onBattery
         }
         return .installed(percent: Int((Double(now) / Double(max) * 100).rounded()), state: state)
+    }
+
+    // MARK: 風扇溫度
+
+    func fans() -> FanInfo? {
+        guard let smc = SMC.shared else { return nil }
+        // SMC 的 0 號風扇在左、1 號在右；Th1H、Th2H 是左右散熱片的溫度
+        return Self.fans(count: smc.read("FNum"), left: smc.read("Th1H"), right: smc.read("Th2H"))
+    }
+
+    static func fans(count: SMC.Result, left: SMC.Result, right: SMC.Result) -> FanInfo? {
+        switch count {
+        case .failed: return nil
+        case .missing: return .unsupported
+        case .value(let n) where n < 2: return .unsupported
+        case .value: break
+        }
+        if left == .missing || right == .missing { return .unsupported }
+        let l = celsius(left), r = celsius(right)
+        return l == nil && r == nil ? nil : .installed(left: l, right: r)
+    }
+
+    /// 感測器故障時會回報 -127 之類的數字，不當成溫度。
+    private static func celsius(_ r: SMC.Result) -> Double? {
+        guard case .value(let v) = r, v > 0, v < 130 else { return nil }
+        return v
     }
 
     // MARK: 網路

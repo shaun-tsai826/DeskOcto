@@ -61,6 +61,35 @@ import Testing
         #expect(MacSystemReader.battery(from: [source(50, max: 0)]) == nil)
     }
 
+    // MARK: 風扇溫度
+
+    @Test("12.1 真的讀這台 Mac：有支援時溫度在合理範圍") func realFans() throws {
+        if case .installed(let l, let r) = try #require(reader.fans()) {
+            for t in [l, r].compactMap({ $0 }) { #expect((1..<130).contains(t)) }
+        }
+    }
+
+    @Test("12.3 感測器回報 -127 或讀取失敗，不當成溫度") func brokenSensors() {
+        #expect(MacSystemReader.fans(count: .value(2), left: .value(55), right: .value(-127)) == .installed(left: 55, right: nil))
+        #expect(MacSystemReader.fans(count: .value(2), left: .failed, right: .value(60)) == .installed(left: nil, right: 60))
+        #expect(MacSystemReader.fans(count: .value(2), left: .failed, right: .failed) == nil)
+        #expect(MacSystemReader.fans(count: .failed, left: .value(55), right: .value(60)) == nil)
+    }
+
+    @Test("12.4 沒有風扇、只有一顆，或沒有感測器，都是不支援") func unsupportedFans() {
+        #expect(MacSystemReader.fans(count: .value(0), left: .missing, right: .missing) == .unsupported)
+        #expect(MacSystemReader.fans(count: .value(1), left: .value(55), right: .value(60)) == .unsupported)
+        #expect(MacSystemReader.fans(count: .value(2), left: .missing, right: .missing) == .unsupported)
+        #expect(MacSystemReader.fans(count: .missing, left: .missing, right: .missing) == .unsupported)
+    }
+
+    @Test("SMC 數值解碼") func decode() {
+        #expect(SMC.decode(type: SMC.code("sp78"), bytes: [0x37, 0x80]) == 55.5)
+        #expect(SMC.decode(type: SMC.code("sp78"), bytes: [0x81, 0x00]) == -127)
+        #expect(SMC.decode(type: SMC.code("ui8 "), bytes: [2]) == 2)
+        #expect(SMC.decode(type: SMC.code("flt "), bytes: [0, 0, 0, 0]) == nil)
+    }
+
     // MARK: 網路
 
     @Test("6.1 連線類型", arguments: [

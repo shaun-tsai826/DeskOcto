@@ -16,11 +16,12 @@ struct SystemSnapshot: Equatable {
     var memory: Reading<MemoryInfo> = .pending
     var disk: Reading<DiskInfo> = .pending
     var battery: Reading<BatteryInfo> = .pending
+    var fans: Reading<FanInfo> = .pending
     var network: Reading<NetworkInfo> = .pending
     var speed: NetworkSpeed?
 }
 
-/// 每 2 秒取樣一次。平常只讀 CPU（給圖示動畫用），面板打開時才讀其他四區。
+/// 每 2 秒取樣一次。平常只讀 CPU（給圖示動畫用），面板打開時才讀其他五區。
 final class SystemMonitor {
     static let interval: TimeInterval = 2
 
@@ -83,6 +84,7 @@ final class SystemMonitor {
         snapshot.memory = Reading(reader.memory())
         snapshot.disk = Reading(reader.disk())
         snapshot.battery = Reading(reader.battery())
+        snapshot.fans = Reading(reader.fans())
         let network = reader.network()
         snapshot.network = Reading(network)
         guard case .connected(let link)? = network else {
