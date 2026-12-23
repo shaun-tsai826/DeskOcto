@@ -20,6 +20,18 @@ enum Settings {
         set { d.set(newValue, forKey: "chatter") }
     }
 
+    /// 隨機說話的頻率。
+    static var chatFrequency: ChatFrequency {
+        get { d.string(forKey: "chatFrequency").flatMap(ChatFrequency.init) ?? .normal }
+        set { d.set(newValue.rawValue, forKey: "chatFrequency") }
+    }
+
+    /// 最近說過的台詞，由舊到新，用來避免重複。
+    static var recentQuotes: [String] {
+        get { d.stringArray(forKey: "recentQuotes") ?? [] }
+        set { d.set(newValue, forKey: "recentQuotes") }
+    }
+
     static var remindersEnabled: Bool {
         get { d.object(forKey: "reminders") as? Bool ?? true }
         set { d.set(newValue, forKey: "reminders") }

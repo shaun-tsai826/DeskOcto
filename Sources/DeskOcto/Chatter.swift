@@ -1,6 +1,30 @@
 import AppKit
 import EventKit
 
+/// 隨機說話的頻率：說完一句後，隔多久再說下一句。
+enum ChatFrequency: String, CaseIterable {
+    case rare, normal, often, nonstop
+
+    var name: String {
+        switch self {
+        case .rare: return Strings.chatRare
+        case .normal: return Strings.chatNormal
+        case .often: return Strings.chatOften
+        case .nonstop: return Strings.chatNonstop
+        }
+    }
+
+    /// 間隔的秒數範圍。改這裡時，`Strings` 裡的名稱也要一起改。
+    var interval: ClosedRange<TimeInterval> {
+        switch self {
+        case .rare: return 1200...2400
+        case .normal: return 300...600
+        case .often: return 120...240
+        case .nonstop: return 30...60
+        }
+    }
+}
+
 /// 決定寵物什麼時候說話、說什麼：隨機台詞、穿插下一個行程、行程前 10 分鐘提醒、每天第一次報今天行程。
 final class Chatter {
     /// 開發用：`--chatty` 讓牠每 8～15 秒就說一次話。
@@ -51,6 +75,12 @@ final class Chatter {
         controller.say(todaySummary(), urgent: true)
     }
 
+    /// 換頻率後重新計時，馬上生效。
+    func setFrequency(_ f: ChatFrequency) {
+        Settings.chatFrequency = f
+        scheduleNextChat()
+    }
+
     func setRemindersEnabled(_ on: Bool) {
         Settings.remindersEnabled = on
         if on { _ = ensureCalendar() }
@@ -85,7 +115,7 @@ final class Chatter {
     }
 
     private func scheduleNextChat() {
-        nextChatAt = Date().addingTimeInterval(Self.chatty ? .random(in: 8...15) : .random(in: 300...600))
+        nextChatAt = Date().addingTimeInterval(Self.chatty ? .random(in: 8...15) : .random(in: Settings.chatFrequency.interval))
     }
 
     /// 平常說話：大約三次有一次改說下一個行程。

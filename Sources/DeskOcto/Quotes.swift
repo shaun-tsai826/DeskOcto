@@ -4,7 +4,6 @@ import Foundation
 final class QuoteStore {
     private(set) var quotes: [String] = []
     let fileURL: URL
-    private var last: String?
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -25,11 +24,21 @@ final class QuoteStore {
         return true
     }
 
-    /// 隨機挑一句，不跟上一句重複。
+    /// 隨機挑一句，避開最近說過的；紀錄會存起來，重新啟動後也不會馬上重複。
     func random() -> String? {
-        let pool = quotes.count > 1 ? quotes.filter { $0 != last } : quotes
-        last = pool.randomElement()
-        return last
+        var recent = Settings.recentQuotes
+        defer { Settings.recentQuotes = recent }
+        return Self.pick(from: quotes, recent: &recent)
+    }
+
+    /// 最近說過的句子（約詞庫的四分之三）不會再被挑到。`recent` 由舊到新排列。
+    static func pick(from quotes: [String], recent: inout [String]) -> String? {
+        let all = Set(quotes)
+        // 使用者可能改過台詞檔，已經刪掉的句子不算
+        recent = Array(recent.filter(all.contains).suffix(all.count * 3 / 4))
+        guard let quote = all.subtracting(recent).randomElement() else { return nil }
+        recent.append(quote)
+        return quote
     }
 
     private func save() {

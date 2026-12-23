@@ -92,6 +92,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let chat = entry(Strings.menuChatter, #selector(toggleChatter))
         chat.state = Settings.chatterEnabled ? .on : .off
         menu.addItem(chat)
+        let freqMenu = NSMenu()
+        for (i, f) in ChatFrequency.allCases.enumerated() {
+            let m = entry(f.name, #selector(pickChatFrequency(_:)))
+            m.tag = i
+            m.state = f == Settings.chatFrequency ? .on : .off
+            freqMenu.addItem(m)
+        }
+        let freq = NSMenuItem(title: Strings.menuChatFrequency, action: nil, keyEquivalent: "")
+        freq.submenu = freqMenu
+        menu.addItem(freq)
         let rem = entry(Strings.menuReminders, #selector(toggleReminders))
         rem.state = Settings.remindersEnabled && chatter.calendar.isAuthorized ? .on : .off
         menu.addItem(rem)
@@ -185,6 +195,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func sayNow() { chatter.sayNow() }
     @objc private func sayToday() { chatter.sayToday() }
     @objc private func toggleChatter() { Settings.chatterEnabled.toggle() }
+    @objc private func pickChatFrequency(_ sender: NSMenuItem) {
+        chatter.setFrequency(ChatFrequency.allCases[sender.tag])
+    }
     @objc private func toggleReminders() {
         let turnOn = !(Settings.remindersEnabled && chatter.calendar.isAuthorized)
         chatter.setRemindersEnabled(turnOn)
