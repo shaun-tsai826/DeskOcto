@@ -76,7 +76,8 @@ final class SpeechBubble {
         let w = p.frame.width, h = p.frame.height
         let x = min(max(anchor.x - w / 2, screen.minX + 4), screen.maxX - w - 4)
         let y = min(anchor.y + 2, screen.maxY - h - 2)
-        p.setFrameOrigin(CGPoint(x: x, y: y))
+        let o = CGPoint(x: x, y: y)
+        if p.frame.origin != o { p.setFrameOrigin(o) }
         if v.tailX != anchor.x - x { v.tailX = anchor.x - x; v.needsDisplay = true }
         if let h = hideAt, Date() >= h { hide() }
     }

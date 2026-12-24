@@ -1,5 +1,4 @@
 import AppKit
-import SpriteKit
 
 /// 透明、無邊框、浮在最上層、不會搶走焦點的面板；可以超出螢幕邊界。
 final class PetPanel: NSPanel {
@@ -23,23 +22,51 @@ final class PetPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-final class PetScene: SKScene {
-    var onUpdate: ((Double) -> Void)?
-    private var last: TimeInterval?
+/// 多久更新一次畫面。身體的動畫每秒只有 12 格，站著不動時沒必要更快。
+enum FramePace {
+    case still, moving    // 站著或躲著、走動或掉落
 
-    override func update(_ currentTime: TimeInterval) {
-        let dt = last.map { min(currentTime - $0, 0.1) } ?? 0
-        last = currentTime
-        onUpdate?(dt)
+    static let poseRate = 12.0
+    private static let latest = 1.0 / 120
+
+    /// 距離下一次更新幾秒。`t` 是動畫時鐘；`mouseNear` 時要更快判斷滑鼠有沒有碰到寵物。
+    func delay(at t: Double, mouseNear: Bool) -> Double {
+        switch self {
+        case .moving: return 1.0 / 60
+        case .still:
+            if mouseNear { return 1.0 / 30 }
+            // 對準下一格動畫的時間點，才不會漏格或重複
+            let next = (floor(t * Self.poseRate) + 1) / Self.poseRate - t
+            return max(Self.latest, next + 0.001)
+        }
     }
 }
 
-/// 分辨「點擊」和「拖曳」。
-final class PetView: SKView {
+/// 顯示寵物的圖，並分辨「點擊」和「拖曳」。
+/// 直接用圖層顯示，不經過 SpriteKit：畫面沒變時，系統就不必重畫。
+final class PetView: NSView {
     weak var controller: PetController?
     private var downAt: CGPoint?
     private var grabOffset = CGPoint.zero
     private var dragging = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        let l = CALayer()
+        l.magnificationFilter = .nearest     // 放大時保持像素的銳利邊緣
+        l.contentsGravity = .resize
+        layer = l
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ image: CGImage) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)   // 直接換圖，不要淡入淡出
+        layer?.contents = image
+        CATransaction.commit()
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 

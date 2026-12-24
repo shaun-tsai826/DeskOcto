@@ -1,5 +1,4 @@
 import AppKit
-import SpriteKit
 
 enum Edge: CaseIterable { case left, right, bottom, top }
 
@@ -35,8 +34,6 @@ final class PetController {
 
     private let window: PetPanel
     private let view: PetView
-    private let scene: PetScene
-    private let sprite: SKSpriteNode
     private let store: LauncherStore
     private let ring = LauncherRing()
     private let bubble = SpeechBubble()
@@ -57,6 +54,10 @@ final class PetController {
     private var nextHideAt: Double = PetController.quickHide ? 3 : 25   // 開啟後約 25 秒第一次躲
     private var lastAnim: Double = -1
     private var frame: PixelFrame
+    private var timer: Timer?
+    private var lastTick = ProcessInfo.processInfo.systemUptime
+    private var placed: CGPoint?                  // 視窗目前的位置
+    private var ignoresMouse: Bool?               // 視窗目前是否讓點擊穿過去
     private var eyeEdge = 28                      // 露眼睛時，從這一列以下藏起來
     private var reachEdge = 19                    // 只露觸手時，從這一列以下藏起來
     private(set) var foundCount = 0
@@ -73,26 +74,25 @@ final class PetController {
         let sz = CGSize(width: Self.N * scale, height: Self.N * scale)
         window = PetPanel(size: sz)
         view = PetView(frame: NSRect(origin: .zero, size: sz))
-        scene = PetScene(size: sz)
-        sprite = SKSpriteNode(color: .clear, size: sz)
         frame = species.render(Pose())
         let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         origin = CGPoint(x: vf.midX - sz.width / 2, y: vf.maxY - sz.height)
 
-        view.allowsTransparency = true
-        view.preferredFramesPerSecond = 60
-        scene.backgroundColor = .clear
-        scene.scaleMode = .resizeFill
-        sprite.position = CGPoint(x: sz.width / 2, y: sz.height / 2)
-        scene.addChild(sprite)
-        scene.onUpdate = { [weak self] dt in self?.tick(dt) }
-
         window.contentView = view
-        view.presentScene(scene)
         view.controller = self
-        window.setFrameOrigin(origin)
+        place()
+        if let img = frame.makeImage() { view.show(img) }
         window.orderFrontRegardless()
         refreshMeta()
+        // 螢幕關掉時沒有人在看，先停下來
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.timer?.invalidate()
+        }
+        center.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.scheduleNext()
+        }
+        scheduleNext()
     }
 
     // MARK: - 外部操作
@@ -113,7 +113,7 @@ final class PetController {
     }
 
     func beginDrag() { ring.close(); setMode(.dragging) }
-    func drag(to p: CGPoint) { origin = p; window.setFrameOrigin(p) }
+    func drag(to p: CGPoint) { origin = p; place() }
     func endDrag() { setMode(.falling(vy: 0)) }
 
     /// 從主螢幕上方掉下來。
@@ -137,9 +137,6 @@ final class PetController {
         Settings.scale = s
         window.setContentSize(size)
         view.frame = NSRect(origin: .zero, size: size)
-        scene.size = size
-        sprite.size = size
-        sprite.position = CGPoint(x: size.width / 2, y: size.height / 2)
         origin.x = centerX - size.width / 2
         lastAnim = -1
         settle()
@@ -172,6 +169,35 @@ final class PetController {
     }
 
     // MARK: - 每一幀
+
+    private var pace: FramePace {
+        switch mode {
+        case .falling, .walk, .sneakWalk, .sneakIn, .emerging: return .moving
+        case .idle, .wave, .sleep, .dragging, .landing, .peeking, .found, .menu: return .still
+        }
+    }
+
+    private func scheduleNext() {
+        timer?.invalidate()
+        let delay = pace.delay(at: t, mouseNear: window.frame.contains(NSEvent.mouseLocation))
+        let next = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            let dt = min(now - self.lastTick, 0.2)
+            self.lastTick = now
+            self.tick(dt)
+            self.scheduleNext()
+        }
+        RunLoop.main.add(next, forMode: .common)   // 選單開著時也繼續動
+        timer = next
+    }
+
+    /// 位置有變才移動視窗；每次移動都會讓系統的視窗管理跟著忙。
+    private func place() {
+        guard placed != origin else { return }
+        placed = origin
+        window.setFrameOrigin(origin)
+    }
 
     private func tick(_ dt: Double) {
         t += dt
@@ -240,7 +266,7 @@ final class PetController {
         }
         updateSpeech(vf: vf)
         updateRoll(from: before)
-        window.setFrameOrigin(origin)
+        place()
         updateAnimation()
         updateMouseThrough()
     }
@@ -457,13 +483,11 @@ final class PetController {
         if case .peeking(let e, let st, _) = mode { turns = peekTurns(e, st) }
         var pz = pose(at: a)
         if species.rollsWhenMoving { pz = morph(pz) }
-        frame = species.render(pz).rotated(turns)
-        if let img = frame.makeImage() {
-            let tex = SKTexture(cgImage: img)
-            tex.filteringMode = .nearest
-            sprite.texture = tex
-            sprite.size = size
-        }
+        let next = species.render(pz).rotated(turns)
+        // 和上一格一模一樣就不必更新畫面
+        guard next.pixels != frame.pixels || next.palette != frame.palette else { return }
+        frame = next
+        if let img = frame.makeImage() { view.show(img) }
     }
 
     /// 球和坐姿互換時插入過渡：坐姿 → 蹲低 → 正面的球 → 開始滾（展開時反過來）。
@@ -562,11 +586,17 @@ final class PetController {
 
     /// 只有滑鼠在寵物的像素上時才接收點擊，旁邊透明的地方讓點擊穿過去。
     private func updateMouseThrough() {
-        if case .dragging = mode { window.ignoresMouseEvents = false; return }
+        if case .dragging = mode { setIgnoresMouse(false); return }
         let m = NSEvent.mouseLocation
         let f = window.frame
         let gx = Int(floor((m.x - f.minX) / scale))
         let gy = Int(floor((f.maxY - m.y) / scale))
-        window.ignoresMouseEvents = !frame.isOpaque(x: gx, y: gy)
+        setIgnoresMouse(!frame.isOpaque(x: gx, y: gy))
+    }
+
+    private func setIgnoresMouse(_ on: Bool) {
+        guard ignoresMouse != on else { return }
+        ignoresMouse = on
+        window.ignoresMouseEvents = on
     }
 }
