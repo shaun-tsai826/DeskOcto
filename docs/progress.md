@@ -1,16 +1,15 @@
 # DeskOcto 進度與交接
 
-> 更新：2026-12-24（在 M4 Mac mini 上）
+> 更新：2026-12-24（在 Intel MBP 上）
 > 用途：換電腦或隔天繼續時，先讀這份。
 
 ## 現在的狀態
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | 0.9.0：降低 CPU 用量（`PetWindow.swift`、`PetController.swift`）、溫度區新增 CPU（`SystemReader.swift`） |
-| 分支 | `feature/lower-cpu` 已合併回 `main` |
-| 進行中 | `feature/gpu-stats`：M 系列的 CPU 溫度（需求 12.6）、GPU 使用率、記憶體與溫度（需求 12.7、14）。M4 已驗證，**等 Intel MBP 驗證**，還沒改版本號、還沒合併 |
-| 已發佈 | v0.9.0（2026-12-24） |
+| 版本 | 0.10.0：GPU 使用率、記憶體與溫度，M 系列的 CPU 溫度（`SystemReader.swift`、`SMC.swift`） |
+| 分支 | `feature/gpu-stats` 已合併回 `main` |
+| 已發佈 | v0.9.0（2026-12-24）；0.10.0 準備發佈 |
 | 0.3.0 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
 | 0.3.0 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過，已發佈 |
 
@@ -19,9 +18,9 @@
 0.5.0 的「風扇溫度」和「登入時自動啟動」（需求 12、13）已完成，使用者在 Intel MBP 上試用沒問題。M4 Mac mini 已更新到 0.8.0，83 個測試全部通過，風扇溫度正確顯示「此機型不支援」（需求 12.4）。還沒確認：
 
 - 重新登入後，DeskOcto 會不會自動啟動。
-- 0.9.0 在 M4 Mac mini 上，寵物動作是否順暢。
+- 0.10.0 在 M4 Mac mini 上，GPU 使用率和記憶體是否正常，以及寵物動作是否順暢（最後的 Intel 修正還沒在 M4 上跑過）。
 
-### `feature/gpu-stats` 在 Intel MBP 上要確認
+### GPU 功能在 Intel MBP 上的確認結果
 
 已在 MacBookPro11,3（Iris Pro＋GT 750M）上對照驅動程式和感測器的原始資料，並修正兩個問題：內顯記憶體顯示 0.0 GB、獨顯偶爾出現假的 0%。
 
