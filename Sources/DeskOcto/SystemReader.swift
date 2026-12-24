@@ -7,6 +7,7 @@ import SystemConfiguration
 /// 回傳 nil 代表讀取失敗。
 protocol SystemReading {
     func cpuTicks() -> CPUTicks?
+    func gpus() -> [GPUInfo]?
     func memory() -> MemoryInfo?
     func disk() -> DiskInfo?
     func battery() -> BatteryInfo?
@@ -94,16 +95,43 @@ struct MacSystemReader: SystemReading {
     /// CPU 的感測器，依序採用第一個讀得到的：晶片內部、CPU 旁的電路板。
     private static let cpuSensors = ["TCXC", "TC0P"]
 
+    #if arch(arm64)
+    /// M 系列的感測器名稱沒有官方說明，且每一代不同，所以依開頭尋找：Tp、Te 是 CPU，Tg 是 GPU。只找一次。
+    private static let siliconKeys = SMC.shared?.floatKeys(prefixes: ["Tp", "Te", "Tg"]) ?? []
+    private static let siliconCPUKeys = siliconKeys.filter { !$0.hasPrefix("Tg") }
+    private static let siliconGPUKeys = siliconKeys.filter { $0.hasPrefix("Tg") }
+    #endif
+
     func temperatures() -> TemperatureInfo? {
         guard let smc = SMC.shared else { return nil }
         // SMC 的 0 號風扇在左、1 號在右；Th1H、Th2H 是左右散熱片的溫度
-        return TemperatureInfo(cpu: Self.cpuTemperature(Self.cpuSensors.lazy.map(smc.read)),
+        #if arch(arm64)
+        let cpu = Self.averageTemperature(Self.siliconCPUKeys.map(smc.read))
+        #else
+        let cpu = Self.firstTemperature(Self.cpuSensors.lazy.map(smc.read))
+        #endif
+        return TemperatureInfo(cpu: cpu,
                                fans: Self.fans(count: smc.read("FNum"), left: smc.read("Th1H"), right: smc.read("Th2H")))
     }
 
-    static func cpuTemperature(_ sensors: some Sequence<SMC.Result>) -> Double? {
+    static func firstTemperature(_ sensors: some Sequence<SMC.Result>) -> Double? {
         for case let v? in sensors.lazy.map(celsius) { return v }
         return nil
+    }
+
+    static func averageTemperature(_ sensors: [SMC.Result]) -> Double? {
+        let valid = sensors.compactMap(celsius).filter { $0 >= poweredOffBelow }
+        return valid.isEmpty ? nil : valid.reduce(0, +) / Double(valid.count)
+    }
+
+    /// M 系列的核心閒置斷電時，感測器會回報 0.8、-4.5 之類的假數字。
+    private static let poweredOffBelow = 10.0
+
+    static func isAsleep(_ sensors: [SMC.Result]) -> Bool {
+        !sensors.isEmpty && sensors.allSatisfy {
+            if case .value(let v) = $0 { return v < poweredOffBelow }
+            return false
+        }
     }
 
     static func fans(count: SMC.Result, left: SMC.Result, right: SMC.Result) -> FanInfo? {
@@ -122,6 +150,80 @@ struct MacSystemReader: SystemReading {
     private static func celsius(_ r: SMC.Result) -> Double? {
         guard case .value(let v) = r, v > 0, v < 130 else { return nil }
         return v
+    }
+
+    // MARK: GPU
+
+    /// 列出每一張顯示卡。數字來自驅動程式的統計資料，Apple 沒有正式文件，所以每一項都可能讀不到。
+    func gpus() -> [GPUInfo]? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var list: [GPUInfo] = []
+        while case let gpu = IOIteratorNext(iterator), gpu != 0 {
+            defer { IOObjectRelease(gpu) }
+            let device = Self.pciDevice(above: gpu)   // Intel Mac 的型號和廠商寫在 PCI 裝置上
+            defer { if device != 0 { IOObjectRelease(device) } }
+            let property = { (key: String) in Self.property(gpu, key) ?? Self.property(device, key) }
+            let vendor = (property("vendor-id") as? Data).flatMap { d in d.count >= 2 ? Int(d[d.startIndex]) | Int(d[d.startIndex + 1]) << 8 : nil }
+            let kind = Self.gpuKind(vendor: vendor)
+            let sensors = Self.gpuSensors(kind)
+            #if arch(arm64)
+            let temperature = Self.averageTemperature(sensors), asleep = Self.isAsleep(sensors)
+            #else
+            let temperature = Self.firstTemperature(sensors), asleep = false
+            #endif
+            list.append(GPUInfo(kind: kind, name: Self.registryText(property("model")) ?? Strings.statUnavailable,
+                                usage: Self.gpuUsage(Self.property(gpu, "PerformanceStatistics") as? [String: Any] ?? [:]),
+                                temperature: temperature, isAsleep: asleep))
+        }
+        return list.isEmpty ? nil : list
+    }
+
+    private static func property(_ entry: io_registry_entry_t, _ key: String) -> Any? {
+        entry == 0 ? nil : IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+    }
+
+    /// 往上找到顯示卡的 PCI 裝置；沒有時是 0（M 系列）。用完要釋放。
+    private static func pciDevice(above entry: io_registry_entry_t) -> io_registry_entry_t {
+        var current = entry
+        IOObjectRetain(current)
+        while true {
+            var parent: io_registry_entry_t = 0
+            let found = IORegistryEntryGetParentEntry(current, kIOServicePlane, &parent) == KERN_SUCCESS
+            IOObjectRelease(current)
+            guard found else { return 0 }
+            if IOObjectConformsTo(parent, "IOPCIDevice") != 0 { return parent }
+            current = parent
+        }
+    }
+
+    /// Intel 和 Apple 是內顯，NVIDIA、AMD 是獨顯。
+    static func gpuKind(vendor: Int?) -> GPUInfo.Kind { vendor == 0x8086 || vendor == 0x106b ? .integrated : .discrete }
+
+    static func registryText(_ v: Any?) -> String? {
+        let text = v as? String ?? (v as? Data).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return text.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// 各家驅動程式的欄位名稱不同；NVIDIA 的「GPU Core Utilization」以 1000 萬為 1%。
+    static func gpuUsage(_ stats: [String: Any]) -> Double? {
+        let number = { (key: String) in (stats[key] as? NSNumber)?.doubleValue }
+        let percent = number("Device Utilization %") ?? number("GPU Activity(%)") ?? number("GPU Core Utilization").map { $0 / 1e7 }
+        return percent.map { min(100, max(0, $0)) }
+    }
+
+    /// Intel Mac 的感測器，依序採用第一個讀得到的。內顯在 CPU 晶片裡；獨顯是晶片內部，再來是旁邊的電路板。
+    private static let integratedSensors = ["TCGC", "TCGc"]
+    private static let discreteSensors = ["TG0D", "TG0P"]
+
+    private static func gpuSensors(_ kind: GPUInfo.Kind) -> [SMC.Result] {
+        guard let smc = SMC.shared else { return [] }
+        #if arch(arm64)
+        return siliconGPUKeys.map(smc.read)
+        #else
+        return (kind == .integrated ? integratedSensors : discreteSensors).map(smc.read)
+        #endif
     }
 
     // MARK: 網路

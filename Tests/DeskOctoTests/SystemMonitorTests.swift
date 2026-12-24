@@ -17,6 +17,7 @@ private final class FakeReader: SystemReading {
         calls.append("temperatures")
         return TemperatureInfo(cpu: 80, fans: .installed(left: 55, right: 60))
     }
+    func gpus() -> [GPUInfo]? { calls.append("gpus"); return [GPUInfo(kind: .integrated, name: "Apple M4", usage: 12, temperature: 40)] }
     func network() -> NetworkInfo? { calls.append("network"); return net }
 
     func work(busy: UInt32, idle: UInt32) { ticks!.user += busy; ticks!.idle += idle }
@@ -38,11 +39,11 @@ private final class FakeReader: SystemReading {
         #expect(Set(reader.calls) == ["cpu"])
     }
 
-    @Test("10.2 打開面板馬上讀其他五區，關掉後又只讀 CPU") func openReadsEverything() {
+    @Test("10.2 打開面板馬上讀其他各區，關掉後又只讀 CPU") func openReadsEverything() {
         let m = make()
         m.sample()
         m.isDetailed = true
-        #expect(Set(reader.calls) == ["cpu", "memory", "disk", "battery", "temperatures", "network"])
+        #expect(Set(reader.calls) == ["cpu", "gpus", "memory", "disk", "battery", "temperatures", "network"])
         #expect(m.snapshot.memory == .value(reader.mem!))
         m.isDetailed = false
         reader.calls = []

@@ -79,9 +79,9 @@ import Testing
     }
 
     @Test("12.5 CPU 溫度採用第一個讀得到的感測器") func cpuTemperature() {
-        #expect(MacSystemReader.cpuTemperature([.value(82), .value(67)]) == 82)
-        #expect(MacSystemReader.cpuTemperature([.missing, .value(67)]) == 67)
-        #expect(MacSystemReader.cpuTemperature([.value(-127), .failed]) == nil)
+        #expect(MacSystemReader.firstTemperature([.value(82), .value(67)]) == 82)
+        #expect(MacSystemReader.firstTemperature([.missing, .value(67)]) == 67)
+        #expect(MacSystemReader.firstTemperature([.value(-127), .failed]) == nil)
     }
 
     @Test("12.4 沒有風扇、只有一顆，或沒有感測器，都是不支援") func unsupportedFans() {
@@ -95,7 +95,66 @@ import Testing
         #expect(SMC.decode(type: SMC.code("sp78"), bytes: [0x37, 0x80]) == 55.5)
         #expect(SMC.decode(type: SMC.code("sp78"), bytes: [0x81, 0x00]) == -127)
         #expect(SMC.decode(type: SMC.code("ui8 "), bytes: [2]) == 2)
-        #expect(SMC.decode(type: SMC.code("flt "), bytes: [0, 0, 0, 0]) == nil)
+        #expect(SMC.decode(type: SMC.code("ui32"), bytes: [0, 0, 5, 0x59]) == 1369)
+        #expect(SMC.decode(type: SMC.code("flt "), bytes: [0, 0, 0x42, 0x42]) == 48.5)
+        #expect(SMC.decode(type: SMC.code("flt "), bytes: [0, 0, 0xc0, 0x7f])?.isNaN == true)
+        #expect(SMC.decode(type: SMC.code("ch8*"), bytes: [0, 0, 0, 0]) == nil)
+    }
+
+    @Test("12.6 M 系列取所有感測器的平均，壞掉的不算") func averageTemperature() {
+        #expect(MacSystemReader.averageTemperature([.value(40), .value(50), .value(60)]) == 50)
+        #expect(MacSystemReader.averageTemperature([.value(40), .value(0), .value(-127), .value(.nan), .failed, .missing, .value(50)]) == 45)
+        #expect(MacSystemReader.averageTemperature([.value(0.8), .value(-4.5), .value(38)]) == 38)   // 斷電的感測器
+        #expect(MacSystemReader.averageTemperature([.failed]) == nil)
+        #expect(MacSystemReader.averageTemperature([]) == nil)
+    }
+
+    #if arch(arm64)
+    @Test("12.6 真的讀這台 M 系列 Mac：有 CPU 溫度") func realAppleSilicon() throws {
+        let cpu = try #require(reader.temperatures()?.cpu)
+        #expect((10.0..<120).contains(cpu))
+    }
+    #endif
+
+    // MARK: GPU
+
+    @Test("14.1 真的讀這台 Mac：每張顯示卡都有名稱，數值在合理範圍") func realGPUs() throws {
+        let gpus = try #require(reader.gpus())
+        #expect(!gpus.isEmpty)
+        for g in gpus {
+            #expect(!g.name.isEmpty)
+            if let u = g.usage { #expect((0...100).contains(u)) }
+            if let t = g.temperature { #expect((1..<130).contains(t)) }
+        }
+    }
+
+    @Test("14.5 所有感測器都讀得到、但都是斷電的假數字，才是休眠") func asleep() {
+        #expect(MacSystemReader.isAsleep([.value(0.8), .value(-4.5)]))
+        #expect(!MacSystemReader.isAsleep([.value(0.8), .value(38)]))
+        #expect(!MacSystemReader.isAsleep([.failed, .value(0.8)]))
+        #expect(!MacSystemReader.isAsleep([]))
+    }
+
+    @Test("14.4 各家驅動程式的使用率欄位") func gpuUsage() {
+        #expect(MacSystemReader.gpuUsage(["Device Utilization %": 12, "Renderer Utilization %": 9]) == 12)
+        #expect(MacSystemReader.gpuUsage(["GPU Activity(%)": 30]) == 30)
+        #expect(MacSystemReader.gpuUsage(["GPU Core Utilization": 250_000_000]) == 25)   // NVIDIA：1% 是 1000 萬
+        #expect(MacSystemReader.gpuUsage(["Device Utilization %": 130]) == 100)
+        #expect(MacSystemReader.gpuUsage([:]) == nil)
+    }
+
+    @Test("14.2 依廠商分辨內顯和獨顯") func gpuKinds() {
+        #expect(MacSystemReader.gpuKind(vendor: 0x8086) == .integrated)
+        #expect(MacSystemReader.gpuKind(vendor: 0x106b) == .integrated)
+        #expect(MacSystemReader.gpuKind(vendor: 0x10de) == .discrete)
+        #expect(MacSystemReader.gpuKind(vendor: 0x1002) == .discrete)
+    }
+
+    @Test("14.1 型號可能是文字，也可能是結尾補 0 的資料") func gpuNames() {
+        #expect(MacSystemReader.registryText("Apple M4") == "Apple M4")
+        #expect(MacSystemReader.registryText(Data("NVIDIA GeForce GT 750M\0".utf8)) == "NVIDIA GeForce GT 750M")
+        #expect(MacSystemReader.registryText(Data([0])) == nil)
+        #expect(MacSystemReader.registryText(nil) == nil)
     }
 
     // MARK: 網路

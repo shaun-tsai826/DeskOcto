@@ -13,6 +13,7 @@ enum Reading<T: Equatable>: Equatable {
 struct SystemSnapshot: Equatable {
     var cpu: Reading<CPUUsage> = .pending
     var history = UsageHistory()
+    var gpus: Reading<[GPUInfo]> = .pending
     var memory: Reading<MemoryInfo> = .pending
     var disk: Reading<DiskInfo> = .pending
     var battery: Reading<BatteryInfo> = .pending
@@ -21,7 +22,7 @@ struct SystemSnapshot: Equatable {
     var speed: NetworkSpeed?
 }
 
-/// 每 2 秒取樣一次。平常只讀 CPU（給圖示動畫用），面板打開時才讀其他五區。
+/// 每 2 秒取樣一次。平常只讀 CPU（給圖示動畫用），面板打開時才讀其他各區。
 final class SystemMonitor {
     static let interval: TimeInterval = 2
 
@@ -81,6 +82,7 @@ final class SystemMonitor {
     }
 
     private func readDetails() {
+        snapshot.gpus = Reading(reader.gpus())
         snapshot.memory = Reading(reader.memory())
         snapshot.disk = Reading(reader.disk())
         snapshot.battery = Reading(reader.battery())

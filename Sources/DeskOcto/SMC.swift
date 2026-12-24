@@ -34,10 +34,26 @@ final class SMC {
         return .value(v)
     }
 
-    /// 只處理用得到的兩種格式：整數，以及溫度用的 sp78（有正負號，低 8 位是小數）。
+    /// 找出名稱是這些開頭、格式是 flt 的感測器。要把全部名稱問一遍，比較慢，結果請存起來重複使用。
+    func floatKeys(prefixes: [String]) -> [String] {
+        guard case .value(let count) = read("#KEY") else { return [] }
+        return (0..<UInt32(count)).compactMap { i in
+            guard let found = call(key: "", command: 8, index: i), found[Offset.result] == 0 else { return nil }
+            let name = String(decoding: found[Offset.key..<Offset.key + 4].reversed(), as: UTF8.self)
+            guard prefixes.contains(where: name.hasPrefix),
+                  let info = call(key: name, command: 9), info[Offset.result] == 0,
+                  Self.uint32(info, Offset.type) == Self.code("flt ") else { return nil }
+            return name
+        }
+    }
+
+    /// 只處理用得到的格式：整數、Intel Mac 溫度用的 sp78（有正負號，低 8 位是小數）、M 系列溫度用的 flt（小數）。
     static func decode(type: UInt32, bytes: [UInt8]) -> Double? {
         switch type {
         case code("ui8 ") where bytes.count == 1: return Double(bytes[0])
+        case code("ui32") where bytes.count == 4: return Double(bytes.reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+        case code("flt ") where bytes.count == 4:   // 和其他格式相反，低位在前
+            return Double(Float(bitPattern: bytes.reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }))
         case code("sp78") where bytes.count == 2:
             return Double(Int16(bitPattern: UInt16(bytes[0]) << 8 | UInt16(bytes[1]))) / 256
         default: return nil
@@ -49,14 +65,15 @@ final class SMC {
     // MARK: 和驅動程式溝通的 80 位元組資料，欄位位置固定
 
     private enum Offset {
-        static let key = 0, size = 28, type = 32, result = 40, command = 42, bytes = 48, total = 80
+        static let key = 0, size = 28, type = 32, result = 40, command = 42, index = 44, bytes = 48, total = 80
     }
 
-    private func call(key: String, command: UInt8, size: UInt32 = 0) -> [UInt8]? {
+    private func call(key: String, command: UInt8, size: UInt32 = 0, index: UInt32 = 0) -> [UInt8]? {
         var input = [UInt8](repeating: 0, count: Offset.total), output = input
         input.withUnsafeMutableBytes {
             $0.storeBytes(of: Self.code(key), toByteOffset: Offset.key, as: UInt32.self)
             $0.storeBytes(of: size, toByteOffset: Offset.size, as: UInt32.self)
+            $0.storeBytes(of: index, toByteOffset: Offset.index, as: UInt32.self)
         }
         input[Offset.command] = command
         var length = Offset.total

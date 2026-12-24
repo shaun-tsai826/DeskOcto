@@ -75,7 +75,7 @@ struct StatsPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, 8)
-            ForEach(model.sections, id: \.icon) { s in
+            ForEach(Array(model.sections.enumerated()), id: \.offset) { _, s in
                 DottedLine()
                 SectionView(section: s, accent: model.accent).padding(.vertical, 8)
             }

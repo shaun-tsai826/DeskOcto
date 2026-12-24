@@ -16,7 +16,7 @@ struct StatSection: Equatable {
     var graphic = Graphic.none
 
     static func all(from s: SystemSnapshot) -> [StatSection] {
-        [cpu(s), memory(s.memory), disk(s.disk), battery(s.battery), temperatures(s.temperatures), network(s.network, speed: s.speed)]
+        [cpu(s)] + gpus(s.gpus) + [memory(s.memory), disk(s.disk), battery(s.battery), temperatures(s.temperatures), network(s.network, speed: s.speed)]
     }
 
     private static func placeholder<T>(_ r: Reading<T>) -> String {
@@ -34,6 +34,22 @@ struct StatSection: Equatable {
                                   StatRow(Strings.statCPUUser, text(u?.user)),
                                   StatRow(Strings.statCPUIdle, text(u?.idle))],
                            graphic: .history(s.history.values))
+    }
+
+    /// 每張顯示卡一區，內顯在上。
+    private static func gpus(_ r: Reading<[GPUInfo]>) -> [StatSection] {
+        guard case .value(let list) = r else {
+            return [StatSection(icon: .gpu, title: Strings.statGPU, value: placeholder(r))]
+        }
+        return (list.filter { $0.kind == .integrated } + list.filter { $0.kind == .discrete }).map { g in
+            let title = g.kind == .integrated ? Strings.statGPUIntegrated : Strings.statGPUDiscrete
+            return StatSection(icon: .gpu, title: list.count == 1 ? Strings.statGPU : title,
+                               value: g.usage.map(StatFormat.percent) ?? Strings.statUnavailable,
+                               rows: [StatRow(Strings.statGPUName, g.name),
+                                      StatRow(Strings.statGPUTemperature, g.temperature.map(StatFormat.temperature)
+                                                ?? (g.isAsleep ? Strings.statGPUAsleep : Strings.statUnavailable))],
+                               graphic: g.usage.map(Graphic.bar) ?? .none)
+        }
     }
 
     private static func memory(_ r: Reading<MemoryInfo>) -> StatSection {
@@ -115,13 +131,16 @@ struct StatSection: Equatable {
 
 /// 12×12 的單色像素圖示，「#」是有顏色的格子。
 enum PixelIcon: CaseIterable {
-    case cpu, memory, disk, battery, temperature, network
+    case cpu, gpu, memory, disk, battery, temperature, network
 
     var rows: [String] {
         switch self {
         case .cpu: return [
             "..#.#.#.#...", ".##########.", ".#........#.", "##.######.##", ".#.#....#.#.", "##.#....#.##",
             ".#.#....#.#.", "##.######.##", ".#........#.", ".##########.", "..#.#.#.#...", "............"]
+        case .gpu: return [
+            "#...........", "##..........", ".##########.", ".#........#.", ".#..###...#.", ".#.#...#..#.",
+            ".#.#.#.#..#.", ".#.#...#..#.", ".#..###...#.", ".##########.", ".#.#.#.#....", "............"]
         case .memory: return [
             "............", "############", "#..........#", "#.##.##.##.#", "#.##.##.##.#", "#.##.##.##.#",
             "#..........#", "############", ".#.#.##.#.#.", ".#.#.##.#.#.", "............", "............"]

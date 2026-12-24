@@ -45,6 +45,16 @@ enum BatteryInfo: Equatable {
     case installed(percent: Int, state: State)
 }
 
+/// 一張顯示卡。
+struct GPUInfo: Equatable {
+    enum Kind { case integrated, discrete }   // 內顯（含 M 系列）、獨顯
+    var kind: Kind
+    var name: String
+    var usage: Double?         // 百分比；讀不到時是 nil
+    var temperature: Double?   // 攝氏；讀不到時是 nil
+    var isAsleep = false       // 閒置斷電中，這時沒有溫度
+}
+
 /// 溫度區的內容。
 struct TemperatureInfo: Equatable {
     var cpu: Double?     // 攝氏；沒有感測器或讀取失敗時是 nil

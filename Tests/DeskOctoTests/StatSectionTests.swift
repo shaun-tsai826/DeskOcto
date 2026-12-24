@@ -8,8 +8,8 @@ import Testing
         return try #require(StatSection.all(from: s).first { $0.icon == icon })
     }
 
-    @Test("1.3 由上到下是 CPU、記憶體、儲存空間、電池、溫度、網路") func order() {
-        #expect(StatSection.all(from: SystemSnapshot()).map(\.icon) == [.cpu, .memory, .disk, .battery, .temperature, .network])
+    @Test("1.3 由上到下是 CPU、GPU、記憶體、儲存空間、電池、溫度、網路") func order() {
+        #expect(StatSection.all(from: SystemSnapshot()).map(\.icon) == [.cpu, .gpu, .memory, .disk, .battery, .temperature, .network])
     }
 
     @Test("2.1 CPU 顯示總使用率、系統、使用者、閒置") func cpu() throws {
@@ -79,6 +79,38 @@ import Testing
         #expect(s.value == "此機型不支援" && s.rows.isEmpty)
     }
 
+    private func gpus(_ list: [GPUInfo]) -> [StatSection] {
+        var s = SystemSnapshot()
+        s.gpus = .value(list)
+        return StatSection.all(from: s).filter { $0.icon == .gpu }
+    }
+
+    @Test("14.1 只有一張顯示卡時，標題是 GPU") func singleGPU() {
+        let s = gpus([GPUInfo(kind: .integrated, name: "Apple M4", usage: 12, temperature: 41.26)])
+        #expect(s == [StatSection(icon: .gpu, title: "GPU", value: "12.0%",
+                                  rows: [StatRow("型號", "Apple M4"), StatRow("溫度", "41.3°C")], graphic: .bar(12))])
+    }
+
+    @Test("14.2 內顯、獨顯各一區，內顯在上") func dualGPU() {
+        let s = gpus([GPUInfo(kind: .discrete, name: "NVIDIA GeForce GT 750M", usage: 30, temperature: 60),
+                      GPUInfo(kind: .integrated, name: "Intel Iris Pro", usage: 5, temperature: 55)])
+        #expect(s.map(\.title) == ["內顯", "獨顯"])
+        #expect(s.map(\.value) == ["5.0%", "30.0%"])
+        #expect(s[1].rows == [StatRow("型號", "NVIDIA GeForce GT 750M"), StatRow("溫度", "60.0°C")])
+    }
+
+    @Test("14.3 某張卡的某項讀不到，只有那一項顯示無法取得") func partialGPU() {
+        let s = gpus([GPUInfo(kind: .integrated, name: "A", usage: 5, temperature: nil),
+                      GPUInfo(kind: .discrete, name: "B", usage: nil, temperature: 60)])
+        #expect(s[0].value == "5.0%" && s[0].rows[1].value == "無法取得")
+        #expect(s[1].value == "無法取得" && s[1].rows[1].value == "60.0°C" && s[1].graphic == .none)
+    }
+
+    @Test("14.5 GPU 休眠時，溫度顯示休眠中") func sleepingGPU() {
+        let s = gpus([GPUInfo(kind: .integrated, name: "Apple M4", usage: 0, temperature: nil, isAsleep: true)])
+        #expect(s[0].value == "0.0%" && s[0].rows[1] == StatRow("溫度", "休眠中"))
+    }
+
     private let wifi = NetworkInfo.connected(NetworkLink(interface: "en0", kind: .wifi, ip: "10.0.0.2", received: 0, sent: 0))
 
     @Test("6.1～6.3 網路類型、IP、速度") func network() throws {
@@ -97,7 +129,7 @@ import Testing
 
     @Test("1.6 讀取失敗顯示「無法取得」") func failures() {
         var s = SystemSnapshot()
-        s.cpu = .failed; s.memory = .failed; s.disk = .failed; s.battery = .failed; s.temperatures = .failed; s.network = .failed
+        s.cpu = .failed; s.gpus = .failed; s.memory = .failed; s.disk = .failed; s.battery = .failed; s.temperatures = .failed; s.network = .failed
         #expect(StatSection.all(from: s).allSatisfy { $0.value == "無法取得" })
     }
 
