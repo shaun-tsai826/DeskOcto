@@ -101,23 +101,23 @@ struct StatSection: Equatable {
         let text = { (v: Double?) in v.map(StatFormat.temperature) ?? Strings.statUnavailable }
         var list: [GPUInfo] = []
         if case .value(let v) = gpus { list = v }
-        let cpu = StatRow(Strings.statTemperatureCPU, text(t.cpu))
-        let gpuRows = named(list).map { StatRow($0.title, $0.gpu.isAsleep ? Strings.statGPUAsleep : text($0.gpu.temperature)) }
+        // 平均只算晶片（CPU、GPU）；風扇旁量到的是散熱片，通常比較低，混在一起會看不出晶片多熱
+        let chips = ([t.cpu] + list.map(\.temperature)).compactMap { $0 }
+        if t.fans == .unsupported, chips.isEmpty, !list.contains(where: \.isAsleep) {
+            s.value = Strings.statTemperatureUnsupported
+            return s
+        }
+        s.value = chips.isEmpty ? Strings.statUnavailable
+            : Strings.statTemperatureAverage(chips.reduce(0, +) / Double(chips.count))
+        s.rows = [StatRow(Strings.statTemperatureCPU, text(t.cpu))]
+            + named(list).map { StatRow($0.title, $0.gpu.isAsleep ? Strings.statGPUAsleep : text($0.gpu.temperature)) }
         switch t.fans {
+        case .installed(let left?, let right?):   // 都讀得到時，單位只寫一次
+            s.rows.append(StatRow(Strings.statFans, StatFormat.temperatures(left, right)))
         case .installed(let left, let right):
-            s.value = FanInfo.average(left, right).map(Strings.statFanAverage) ?? Strings.statUnavailable
-            s.rows = [cpu] + gpuRows + [StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
-        case .unsupported:   // 沒有風扇：第一項直接放在標題列
-            guard t.cpu != nil || list.contains(where: { $0.temperature != nil || $0.isAsleep }) else {
-                s.value = Strings.statTemperatureUnsupported
-                return s
-            }
-            let rows = (t.cpu == nil ? [] : [cpu]) + gpuRows
-            s.value = "\(rows[0].label) \(rows[0].value)"
-            s.rows = Array(rows.dropFirst())
-        case nil:
-            s.value = Strings.statUnavailable
-            s.rows = (t.cpu == nil ? [] : [cpu]) + gpuRows
+            s.rows.append(StatRow(Strings.statFans, "\(text(left)) / \(text(right))"))
+        case .unsupported: break
+        case nil: s.rows.append(StatRow(Strings.statFans, Strings.statUnavailable))
         }
         return s
     }

@@ -67,12 +67,6 @@ struct TemperatureInfo: Equatable {
 enum FanInfo: Equatable {
     case unsupported                            // 沒有左右兩顆風扇，或沒有對應的感測器
     case installed(left: Double?, right: Double?)   // 某一邊讀不到時是 nil
-
-    /// 兩邊都讀得到才算平均，免得把單邊的溫度當成平均。
-    static func average(_ left: Double?, _ right: Double?) -> Double? {
-        guard let left, let right else { return nil }
-        return (left + right) / 2
-    }
 }
 
 struct NetworkLink: Equatable {
@@ -117,6 +111,8 @@ enum StatFormat {
     static func percent(_ v: Double) -> String { String(format: "%.1f%%", v) }
 
     static func temperature(_ v: Double) -> String { String(format: "%.1f°C", v) }
+
+    static func temperatures(_ a: Double, _ b: Double) -> String { String(format: "%.1f / %.1f°C", a, b) }
 
     /// 和「活動監視器」一樣，1 GB＝1024³。
     static func memory(_ bytes: UInt64) -> String { String(format: "%.1f GB", Double(bytes) / 1_073_741_824) }

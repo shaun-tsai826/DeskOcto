@@ -52,33 +52,6 @@ import Testing
         #expect(s.rows == [StatRow("狀態", "充電中")])
     }
 
-    private func temperature(cpu: Double?, _ fans: FanInfo?) throws -> StatSection {
-        try section(.temperature) { $0.temperatures = .value(TemperatureInfo(cpu: cpu, fans: fans)) }
-    }
-
-    @Test("12.1、12.2、12.5 CPU、左右風扇溫度與風扇平均") func temperatures() throws {
-        let s = try temperature(cpu: 80.4, .installed(left: 55.1, right: 60.1))
-        #expect(s.title == "溫度" && s.value == "風扇平均 57.6°C")
-        #expect(s.rows == [StatRow("CPU", "80.4°C"), StatRow("左風扇", "55.1°C"), StatRow("右風扇", "60.1°C")])
-    }
-
-    @Test("12.3 讀不到的那一項顯示無法取得，其他照常") func partial() throws {
-        var s = try temperature(cpu: 80, .installed(left: 55, right: nil))
-        #expect(s.value == "無法取得")
-        #expect(s.rows == [StatRow("CPU", "80.0°C"), StatRow("左風扇", "55.0°C"), StatRow("右風扇", "無法取得")])
-        s = try temperature(cpu: nil, .installed(left: 55, right: 60))
-        #expect(s.value == "風扇平均 57.5°C" && s.rows[0] == StatRow("CPU", "無法取得"))
-        s = try temperature(cpu: 80, nil)
-        #expect(s.value == "無法取得" && s.rows == [StatRow("CPU", "80.0°C")])
-    }
-
-    @Test("12.4 風扇不支援時只顯示 CPU；都沒有才是不支援") func unsupported() throws {
-        var s = try temperature(cpu: 61.2, .unsupported)
-        #expect(s.value == "CPU 61.2°C" && s.rows.isEmpty)
-        s = try temperature(cpu: nil, .unsupported)
-        #expect(s.value == "此機型不支援" && s.rows.isEmpty)
-    }
-
     private func gpus(_ list: [GPUInfo]) -> [StatSection] {
         var s = SystemSnapshot()
         s.gpus = .value(list)
@@ -110,30 +83,49 @@ import Testing
         #expect(s[1].value == "無法取得" && s[1].rows[1].value == "1.0 GB" && s[1].graphic == .none)
     }
 
-    private func temperature(cpu: Double?, _ fans: FanInfo?, gpus: [GPUInfo]) throws -> StatSection {
+    private func temperature(cpu: Double?, _ fans: FanInfo?, gpus: [GPUInfo] = []) throws -> StatSection {
         try section(.temperature) {
             $0.temperatures = .value(TemperatureInfo(cpu: cpu, fans: fans)); $0.gpus = .value(gpus)
         }
     }
 
-    @Test("12.7 GPU 溫度在溫度區：有風扇時排在 CPU 後面") func gpuTemperatureWithFans() throws {
-        let s = try temperature(cpu: 80, .installed(left: 55, right: 60), gpus: [nvidia, iris])
-        #expect(s.value == "風扇平均 57.5°C")
-        #expect(s.rows == [StatRow("CPU", "80.0°C"), StatRow("內顯", "55.0°C"), StatRow("獨顯", "60.0°C"),
-                           StatRow("左風扇", "55.0°C"), StatRow("右風扇", "60.0°C")])
+    @Test("12.2、12.7 M 系列：平均溫度，下面是 CPU、GPU") func appleSiliconTemperatures() throws {
+        var g = m4
+        g.temperature = 41
+        let s = try temperature(cpu: 61, .unsupported, gpus: [g])
+        #expect(s.title == "溫度" && s.value == "平均溫度 51.0°C")
+        #expect(s.rows == [StatRow("CPU", "61.0°C"), StatRow("GPU", "41.0°C")])
     }
 
-    @Test("12.7 沒有風扇時，標題列是 CPU，下面是 GPU；休眠和讀不到分開顯示") func gpuTemperatureWithoutFans() throws {
-        #expect(try temperature(cpu: 61, .unsupported, gpus: [m4]).value == "CPU 61.0°C")
-        #expect(try temperature(cpu: 61, .unsupported, gpus: [m4]).rows == [StatRow("GPU", "41.3°C")])
+    @Test("12.1、12.2、12.7 Intel：平均不含風扇，左右風扇合併在最後一行") func intelTemperatures() throws {
+        let s = try temperature(cpu: 80, .installed(left: 45, right: 50), gpus: [nvidia, iris])
+        #expect(s.value == "平均溫度 65.0°C")
+        #expect(s.rows == [StatRow("CPU", "80.0°C"), StatRow("內顯", "55.0°C"), StatRow("獨顯", "60.0°C"),
+                           StatRow("風扇（左 / 右）", "45.0 / 50.0°C")])
+    }
+
+    @Test("12.2 GPU 休眠或讀不到時，只平均讀得到的") func averageSkipsMissing() throws {
         var g = m4
         g.temperature = nil
-        #expect(try temperature(cpu: 61, .unsupported, gpus: [g]).rows == [StatRow("GPU", "無法取得")])
-        #expect(try temperature(cpu: nil, .unsupported, gpus: [g]).value == "此機型不支援")
+        var s = try temperature(cpu: 61, .unsupported, gpus: [g])
+        #expect(s.value == "平均溫度 61.0°C" && s.rows[1] == StatRow("GPU", "無法取得"))
         g.isAsleep = true
-        #expect(try temperature(cpu: 61, .unsupported, gpus: [g]).rows == [StatRow("GPU", "休眠中")])
-        let s = try temperature(cpu: nil, .unsupported, gpus: [m4])
-        #expect(s.value == "GPU 41.3°C" && s.rows.isEmpty)
+        s = try temperature(cpu: 61, .unsupported, gpus: [g])
+        #expect(s.value == "平均溫度 61.0°C" && s.rows[1] == StatRow("GPU", "休眠中"))
+        s = try temperature(cpu: nil, .unsupported, gpus: [m4])
+        #expect(s.value == "平均溫度 41.3°C" && s.rows[0] == StatRow("CPU", "無法取得"))
+    }
+
+    @Test("12.3 風扇讀不到時，只影響風扇那一行") func partialFans() throws {
+        #expect(try temperature(cpu: 80, .installed(left: 55, right: nil)).rows[1].value == "55.0°C / 無法取得")
+        let s = try temperature(cpu: 80, nil)
+        #expect(s.value == "平均溫度 80.0°C" && s.rows[1] == StatRow("風扇（左 / 右）", "無法取得"))
+        #expect(try temperature(cpu: nil, .installed(left: 55, right: 60)).value == "無法取得")
+    }
+
+    @Test("12.4 什麼溫度都沒有才是不支援") func unsupported() throws {
+        let s = try temperature(cpu: nil, .unsupported)
+        #expect(s.value == "此機型不支援" && s.rows.isEmpty)
     }
 
     private let wifi = NetworkInfo.connected(NetworkLink(interface: "en0", kind: .wifi, ip: "10.0.0.2", received: 0, sent: 0))
