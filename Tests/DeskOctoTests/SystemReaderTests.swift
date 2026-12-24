@@ -143,6 +143,13 @@ import Testing
         #expect(MacSystemReader.gpuUsage([:]) == nil)
     }
 
+    @Test("14.6 各家驅動程式的記憶體欄位") func gpuMemory() {
+        #expect(MacSystemReader.gpuMemory(["In use system memory": 500, "Alloc system memory": 900]) == 500)
+        #expect(MacSystemReader.gpuMemory(["vramUsedBytes": 700, "vramFreeBytes": 300]) == 700)
+        #expect(MacSystemReader.gpuMemory(["In use system memory": -1]) == nil)
+        #expect(MacSystemReader.gpuMemory([:]) == nil)
+    }
+
     @Test("14.2 依廠商分辨內顯和獨顯") func gpuKinds() {
         #expect(MacSystemReader.gpuKind(vendor: 0x8086) == .integrated)
         #expect(MacSystemReader.gpuKind(vendor: 0x106b) == .integrated)

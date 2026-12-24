@@ -95,7 +95,8 @@ enum Strings {
     static let statGPUIntegrated = "內顯"
     static let statGPUDiscrete = "獨顯"
     static let statGPUName = "型號"
-    static let statGPUTemperature = "溫度"
+    static func statGPUCores(_ name: String, _ n: Int) -> String { "\(name)（\(n) 核心）" }
+    static let statGPUMemory = "使用中的記憶體"
     static let statGPUAsleep = "休眠中"
     static let statMemory = "記憶體"
     static let statMemoryPressure = "壓力"

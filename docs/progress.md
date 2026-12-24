@@ -9,7 +9,7 @@
 |---|---|
 | 版本 | 0.9.0：降低 CPU 用量（`PetWindow.swift`、`PetController.swift`）、溫度區新增 CPU（`SystemReader.swift`） |
 | 分支 | `feature/lower-cpu` 已合併回 `main` |
-| 進行中 | `feature/gpu-stats`：M 系列的 CPU 溫度（需求 12.6）、GPU 使用率與溫度（需求 14）。M4 已驗證，**等 Intel MBP 驗證**，還沒改版本號、還沒合併 |
+| 進行中 | `feature/gpu-stats`：M 系列的 CPU 溫度（需求 12.6）、GPU 使用率、記憶體與溫度（需求 12.7、14）。M4 已驗證，**等 Intel MBP 驗證**，還沒改版本號、還沒合併 |
 | 已發佈 | v0.9.0（2026-12-24） |
 | 0.3.0 規格 | `docs/specs/system-monitor/`：`prd.md`、`requirements.md`、`tasks.md`，都已確認 |
 | 0.3.0 進度 | 任務 1～10 全部完成，M4 和 Intel MBP 都驗證通過，已發佈 |
@@ -27,10 +27,10 @@ NVIDIA 的欄位和 Intel Mac 的 GPU 感測器名稱，是依一般資料寫的
 
 - [ ] `swift test` 全部通過。
 - [ ] 面板有「內顯」「獨顯」兩區，型號正確。
-- [ ] 兩張卡都有使用率和溫度；跑影片或 3D 時，使用中的那張會上升。
+- [ ] 兩張卡都有使用率和使用中的記憶體，「溫度」區有兩張卡的溫度；跑影片或 3D 時，使用中的那張會上升。
 - [ ] CPU 和風扇溫度和 0.9.0 一樣正常。
 
-使用率不對或顯示「無法取得」時，用下面的指令看驅動程式實際提供哪些欄位，再改 `SystemReader.swift` 的 `gpuUsage`；溫度不對時，改 `integratedSensors`、`discreteSensors`：
+使用率不對或顯示「無法取得」時，用下面的指令看驅動程式實際提供哪些欄位，再改 `SystemReader.swift` 的 `gpuUsage`、`gpuMemory`；溫度不對時，改 `integratedSensors`、`discreteSensors`：
 
 ```bash
 ioreg -r -c IOAccelerator -d 1 -w0 | grep -E '^\+-o|PerformanceStatistics"'
@@ -39,7 +39,6 @@ ioreg -r -c IOAccelerator -d 1 -w0 | grep -E '^\+-o|PerformanceStatistics"'
 ## 容易踩到的地方
 
 - **M4 的 GPU 溫度**：GPU 閒置時會斷電，感測器回報 0.8、-4.5 之類的假數字，所以低於 10°C 不採用，全部都是時顯示「休眠中」。
-
 - **圖示不伸縮**：先看系統的「減少動態效果」是不是開著（需求 9.4）。量測 CPU 用量前也要確認，否則動畫沒在跑，結果不算數。
 - **`no such module 'Testing'`**：Command Line Tools 太舊，沒有 Swift Testing。不影響 App 執行，先記錄版本（`swift --version`），再決定要不要更新。
 - **編譯錯誤只出現在 MBP**：可能是兩台的 Swift 版本不同。M4 用的是 Swift 6.4.4。

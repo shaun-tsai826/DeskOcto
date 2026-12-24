@@ -85,30 +85,55 @@ import Testing
         return StatSection.all(from: s).filter { $0.icon == .gpu }
     }
 
-    @Test("14.1 只有一張顯示卡時，標題是 GPU") func singleGPU() {
-        let s = gpus([GPUInfo(kind: .integrated, name: "Apple M4", usage: 12, temperature: 41.26)])
-        #expect(s == [StatSection(icon: .gpu, title: "GPU", value: "12.0%",
-                                  rows: [StatRow("型號", "Apple M4"), StatRow("溫度", "41.3°C")], graphic: .bar(12))])
+    private let iris = GPUInfo(kind: .integrated, name: "Intel Iris Pro", usage: 5, memory: 536_870_912, temperature: 55)
+    private let nvidia = GPUInfo(kind: .discrete, name: "NVIDIA GeForce GT 750M", usage: 30, memory: 1_073_741_824, temperature: 60)
+    private let m4 = GPUInfo(kind: .integrated, name: "Apple M4", cores: 10, usage: 12, memory: 536_870_912, temperature: 41.26)
+
+    @Test("14.1、14.6 只有一張顯示卡時標題是 GPU，有核心數時接在型號後面") func singleGPU() {
+        #expect(gpus([m4]) == [StatSection(icon: .gpu, title: "GPU", value: "12.0%",
+                                           rows: [StatRow("型號", "Apple M4（10 核心）"), StatRow("使用中的記憶體", "0.5 GB")],
+                                           graphic: .bar(12))])
     }
 
     @Test("14.2 內顯、獨顯各一區，內顯在上") func dualGPU() {
-        let s = gpus([GPUInfo(kind: .discrete, name: "NVIDIA GeForce GT 750M", usage: 30, temperature: 60),
-                      GPUInfo(kind: .integrated, name: "Intel Iris Pro", usage: 5, temperature: 55)])
+        let s = gpus([nvidia, iris])
         #expect(s.map(\.title) == ["內顯", "獨顯"])
         #expect(s.map(\.value) == ["5.0%", "30.0%"])
-        #expect(s[1].rows == [StatRow("型號", "NVIDIA GeForce GT 750M"), StatRow("溫度", "60.0°C")])
+        #expect(s[1].rows == [StatRow("型號", "NVIDIA GeForce GT 750M"), StatRow("使用中的記憶體", "1.0 GB")])
     }
 
     @Test("14.3 某張卡的某項讀不到，只有那一項顯示無法取得") func partialGPU() {
-        let s = gpus([GPUInfo(kind: .integrated, name: "A", usage: 5, temperature: nil),
-                      GPUInfo(kind: .discrete, name: "B", usage: nil, temperature: 60)])
+        var a = iris, b = nvidia
+        a.memory = nil; b.usage = nil
+        let s = gpus([a, b])
         #expect(s[0].value == "5.0%" && s[0].rows[1].value == "無法取得")
-        #expect(s[1].value == "無法取得" && s[1].rows[1].value == "60.0°C" && s[1].graphic == .none)
+        #expect(s[1].value == "無法取得" && s[1].rows[1].value == "1.0 GB" && s[1].graphic == .none)
     }
 
-    @Test("14.5 GPU 休眠時，溫度顯示休眠中") func sleepingGPU() {
-        let s = gpus([GPUInfo(kind: .integrated, name: "Apple M4", usage: 0, temperature: nil, isAsleep: true)])
-        #expect(s[0].value == "0.0%" && s[0].rows[1] == StatRow("溫度", "休眠中"))
+    private func temperature(cpu: Double?, _ fans: FanInfo?, gpus: [GPUInfo]) throws -> StatSection {
+        try section(.temperature) {
+            $0.temperatures = .value(TemperatureInfo(cpu: cpu, fans: fans)); $0.gpus = .value(gpus)
+        }
+    }
+
+    @Test("12.7 GPU 溫度在溫度區：有風扇時排在 CPU 後面") func gpuTemperatureWithFans() throws {
+        let s = try temperature(cpu: 80, .installed(left: 55, right: 60), gpus: [nvidia, iris])
+        #expect(s.value == "風扇平均 57.5°C")
+        #expect(s.rows == [StatRow("CPU", "80.0°C"), StatRow("內顯", "55.0°C"), StatRow("獨顯", "60.0°C"),
+                           StatRow("左風扇", "55.0°C"), StatRow("右風扇", "60.0°C")])
+    }
+
+    @Test("12.7 沒有風扇時，標題列是 CPU，下面是 GPU；休眠和讀不到分開顯示") func gpuTemperatureWithoutFans() throws {
+        #expect(try temperature(cpu: 61, .unsupported, gpus: [m4]).value == "CPU 61.0°C")
+        #expect(try temperature(cpu: 61, .unsupported, gpus: [m4]).rows == [StatRow("GPU", "41.3°C")])
+        var g = m4
+        g.temperature = nil
+        #expect(try temperature(cpu: 61, .unsupported, gpus: [g]).rows == [StatRow("GPU", "無法取得")])
+        #expect(try temperature(cpu: nil, .unsupported, gpus: [g]).value == "此機型不支援")
+        g.isAsleep = true
+        #expect(try temperature(cpu: 61, .unsupported, gpus: [g]).rows == [StatRow("GPU", "休眠中")])
+        let s = try temperature(cpu: nil, .unsupported, gpus: [m4])
+        #expect(s.value == "GPU 41.3°C" && s.rows.isEmpty)
     }
 
     private let wifi = NetworkInfo.connected(NetworkLink(interface: "en0", kind: .wifi, ip: "10.0.0.2", received: 0, sent: 0))

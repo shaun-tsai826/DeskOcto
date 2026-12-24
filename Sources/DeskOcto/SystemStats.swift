@@ -50,7 +50,9 @@ struct GPUInfo: Equatable {
     enum Kind { case integrated, discrete }   // 內顯（含 M 系列）、獨顯
     var kind: Kind
     var name: String
+    var cores: Int?            // 只有 M 系列有
     var usage: Double?         // 百分比；讀不到時是 nil
+    var memory: UInt64?        // 使用中的記憶體（位元組）；讀不到時是 nil
     var temperature: Double?   // 攝氏；讀不到時是 nil
     var isAsleep = false       // 閒置斷電中，這時沒有溫度
 }

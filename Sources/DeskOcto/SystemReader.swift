@@ -173,8 +173,10 @@ struct MacSystemReader: SystemReading {
             #else
             let temperature = Self.firstTemperature(sensors), asleep = false
             #endif
+            let stats = Self.property(gpu, "PerformanceStatistics") as? [String: Any] ?? [:]
             list.append(GPUInfo(kind: kind, name: Self.registryText(property("model")) ?? Strings.statUnavailable,
-                                usage: Self.gpuUsage(Self.property(gpu, "PerformanceStatistics") as? [String: Any] ?? [:]),
+                                cores: Self.property(gpu, "gpu-core-count") as? Int,
+                                usage: Self.gpuUsage(stats), memory: Self.gpuMemory(stats),
                                 temperature: temperature, isAsleep: asleep))
         }
         return list.isEmpty ? nil : list
@@ -211,6 +213,12 @@ struct MacSystemReader: SystemReading {
         let number = { (key: String) in (stats[key] as? NSNumber)?.doubleValue }
         let percent = number("Device Utilization %") ?? number("GPU Activity(%)") ?? number("GPU Core Utilization").map { $0 / 1e7 }
         return percent.map { min(100, max(0, $0)) }
+    }
+
+    /// 獨顯有自己的記憶體（VRAM）；內顯和 M 系列用的是系統記憶體。
+    static func gpuMemory(_ stats: [String: Any]) -> UInt64? {
+        ["vramUsedBytes", "inUseVidMemoryBytes", "In use system memory", "inUseSysMemoryBytes"].lazy
+            .compactMap { (stats[$0] as? NSNumber)?.int64Value }.first.flatMap { UInt64(exactly: $0) }
     }
 
     /// Intel Mac 的感測器，依序採用第一個讀得到的。內顯在 CPU 晶片裡；獨顯是晶片內部，再來是旁邊的電路板。

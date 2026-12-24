@@ -16,7 +16,7 @@ struct StatSection: Equatable {
     var graphic = Graphic.none
 
     static func all(from s: SystemSnapshot) -> [StatSection] {
-        [cpu(s)] + gpus(s.gpus) + [memory(s.memory), disk(s.disk), battery(s.battery), temperatures(s.temperatures), network(s.network, speed: s.speed)]
+        [cpu(s)] + gpus(s.gpus) + [memory(s.memory), disk(s.disk), battery(s.battery), temperatures(s.temperatures, gpus: s.gpus), network(s.network, speed: s.speed)]
     }
 
     private static func placeholder<T>(_ r: Reading<T>) -> String {
@@ -36,19 +36,23 @@ struct StatSection: Equatable {
                            graphic: .history(s.history.values))
     }
 
-    /// 每張顯示卡一區，內顯在上。
+    /// 顯示卡和它的名稱，內顯在上；只有一張時叫「GPU」。
+    private static func named(_ list: [GPUInfo]) -> [(title: String, gpu: GPUInfo)] {
+        (list.filter { $0.kind == .integrated } + list.filter { $0.kind == .discrete }).map { g in
+            (list.count == 1 ? Strings.statGPU : g.kind == .integrated ? Strings.statGPUIntegrated : Strings.statGPUDiscrete, g)
+        }
+    }
+
+    /// 每張顯示卡一區。溫度放在溫度區。
     private static func gpus(_ r: Reading<[GPUInfo]>) -> [StatSection] {
         guard case .value(let list) = r else {
             return [StatSection(icon: .gpu, title: Strings.statGPU, value: placeholder(r))]
         }
-        return (list.filter { $0.kind == .integrated } + list.filter { $0.kind == .discrete }).map { g in
-            let title = g.kind == .integrated ? Strings.statGPUIntegrated : Strings.statGPUDiscrete
-            return StatSection(icon: .gpu, title: list.count == 1 ? Strings.statGPU : title,
-                               value: g.usage.map(StatFormat.percent) ?? Strings.statUnavailable,
-                               rows: [StatRow(Strings.statGPUName, g.name),
-                                      StatRow(Strings.statGPUTemperature, g.temperature.map(StatFormat.temperature)
-                                                ?? (g.isAsleep ? Strings.statGPUAsleep : Strings.statUnavailable))],
-                               graphic: g.usage.map(Graphic.bar) ?? .none)
+        return named(list).map { title, g in
+            StatSection(icon: .gpu, title: title, value: g.usage.map(StatFormat.percent) ?? Strings.statUnavailable,
+                        rows: [StatRow(Strings.statGPUName, g.cores.map { Strings.statGPUCores(g.name, $0) } ?? g.name),
+                               StatRow(Strings.statGPUMemory, g.memory.map(StatFormat.memory) ?? Strings.statUnavailable)],
+                        graphic: g.usage.map(Graphic.bar) ?? .none)
         }
     }
 
@@ -91,20 +95,29 @@ struct StatSection: Equatable {
         return s
     }
 
-    private static func temperatures(_ r: Reading<TemperatureInfo>) -> StatSection {
+    private static func temperatures(_ r: Reading<TemperatureInfo>, gpus: Reading<[GPUInfo]>) -> StatSection {
         var s = StatSection(icon: .temperature, title: Strings.statTemperature, value: placeholder(r))
         guard case .value(let t) = r else { return s }
         let text = { (v: Double?) in v.map(StatFormat.temperature) ?? Strings.statUnavailable }
+        var list: [GPUInfo] = []
+        if case .value(let v) = gpus { list = v }
         let cpu = StatRow(Strings.statTemperatureCPU, text(t.cpu))
+        let gpuRows = named(list).map { StatRow($0.title, $0.gpu.isAsleep ? Strings.statGPUAsleep : text($0.gpu.temperature)) }
         switch t.fans {
         case .installed(let left, let right):
             s.value = FanInfo.average(left, right).map(Strings.statFanAverage) ?? Strings.statUnavailable
-            s.rows = [cpu, StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
-        case .unsupported:   // 只有 CPU 溫度時直接放在標題列
-            s.value = t.cpu.map { "\(Strings.statTemperatureCPU) \(StatFormat.temperature($0))" } ?? Strings.statTemperatureUnsupported
+            s.rows = [cpu] + gpuRows + [StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
+        case .unsupported:   // 沒有風扇：第一項直接放在標題列
+            guard t.cpu != nil || list.contains(where: { $0.temperature != nil || $0.isAsleep }) else {
+                s.value = Strings.statTemperatureUnsupported
+                return s
+            }
+            let rows = (t.cpu == nil ? [] : [cpu]) + gpuRows
+            s.value = "\(rows[0].label) \(rows[0].value)"
+            s.rows = Array(rows.dropFirst())
         case nil:
             s.value = Strings.statUnavailable
-            if t.cpu != nil { s.rows = [cpu] }
+            s.rows = (t.cpu == nil ? [] : [cpu]) + gpuRows
         }
         return s
     }
