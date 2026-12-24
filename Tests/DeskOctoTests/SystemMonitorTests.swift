@@ -13,7 +13,10 @@ private final class FakeReader: SystemReading {
     func memory() -> MemoryInfo? { calls.append("memory"); return mem }
     func disk() -> DiskInfo? { calls.append("disk"); return DiskInfo(total: 100, available: 40) }
     func battery() -> BatteryInfo? { calls.append("battery"); return .notInstalled }
-    func fans() -> FanInfo? { calls.append("fans"); return .installed(left: 55, right: 60) }
+    func temperatures() -> TemperatureInfo? {
+        calls.append("temperatures")
+        return TemperatureInfo(cpu: 80, fans: .installed(left: 55, right: 60))
+    }
     func network() -> NetworkInfo? { calls.append("network"); return net }
 
     func work(busy: UInt32, idle: UInt32) { ticks!.user += busy; ticks!.idle += idle }
@@ -39,7 +42,7 @@ private final class FakeReader: SystemReading {
         let m = make()
         m.sample()
         m.isDetailed = true
-        #expect(Set(reader.calls) == ["cpu", "memory", "disk", "battery", "fans", "network"])
+        #expect(Set(reader.calls) == ["cpu", "memory", "disk", "battery", "temperatures", "network"])
         #expect(m.snapshot.memory == .value(reader.mem!))
         m.isDetailed = false
         reader.calls = []

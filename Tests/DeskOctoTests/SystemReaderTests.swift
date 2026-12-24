@@ -61,10 +61,12 @@ import Testing
         #expect(MacSystemReader.battery(from: [source(50, max: 0)]) == nil)
     }
 
-    // MARK: 風扇溫度
+    // MARK: 溫度
 
     @Test("12.1 真的讀這台 Mac：有支援時溫度在合理範圍") func realFans() throws {
-        if case .installed(let l, let r) = try #require(reader.fans()) {
+        let t = try #require(reader.temperatures())
+        if let cpu = t.cpu { #expect((10.0..<120).contains(cpu)) }
+        if case .installed(let l, let r) = try #require(t.fans) {
             for t in [l, r].compactMap({ $0 }) { #expect((1..<130).contains(t)) }
         }
     }
@@ -74,6 +76,12 @@ import Testing
         #expect(MacSystemReader.fans(count: .value(2), left: .failed, right: .value(60)) == .installed(left: nil, right: 60))
         #expect(MacSystemReader.fans(count: .value(2), left: .failed, right: .failed) == nil)
         #expect(MacSystemReader.fans(count: .failed, left: .value(55), right: .value(60)) == nil)
+    }
+
+    @Test("12.5 CPU 溫度採用第一個讀得到的感測器") func cpuTemperature() {
+        #expect(MacSystemReader.cpuTemperature([.value(82), .value(67)]) == 82)
+        #expect(MacSystemReader.cpuTemperature([.missing, .value(67)]) == 67)
+        #expect(MacSystemReader.cpuTemperature([.value(-127), .failed]) == nil)
     }
 
     @Test("12.4 沒有風扇、只有一顆，或沒有感測器，都是不支援") func unsupportedFans() {

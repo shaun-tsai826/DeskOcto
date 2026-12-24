@@ -16,7 +16,7 @@ struct StatSection: Equatable {
     var graphic = Graphic.none
 
     static func all(from s: SystemSnapshot) -> [StatSection] {
-        [cpu(s), memory(s.memory), disk(s.disk), battery(s.battery), fans(s.fans), network(s.network, speed: s.speed)]
+        [cpu(s), memory(s.memory), disk(s.disk), battery(s.battery), temperatures(s.temperatures), network(s.network, speed: s.speed)]
     }
 
     private static func placeholder<T>(_ r: Reading<T>) -> String {
@@ -75,16 +75,21 @@ struct StatSection: Equatable {
         return s
     }
 
-    private static func fans(_ r: Reading<FanInfo>) -> StatSection {
-        var s = StatSection(icon: .fan, title: Strings.statFan, value: placeholder(r))
-        guard case .value(let f) = r else { return s }
-        guard case .installed(let left, let right) = f else {
-            s.value = Strings.statFanUnsupported
-            return s
-        }
+    private static func temperatures(_ r: Reading<TemperatureInfo>) -> StatSection {
+        var s = StatSection(icon: .temperature, title: Strings.statTemperature, value: placeholder(r))
+        guard case .value(let t) = r else { return s }
         let text = { (v: Double?) in v.map(StatFormat.temperature) ?? Strings.statUnavailable }
-        s.value = FanInfo.average(left, right).map(Strings.statFanAverage) ?? Strings.statUnavailable
-        s.rows = [StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
+        let cpu = StatRow(Strings.statTemperatureCPU, text(t.cpu))
+        switch t.fans {
+        case .installed(let left, let right):
+            s.value = FanInfo.average(left, right).map(Strings.statFanAverage) ?? Strings.statUnavailable
+            s.rows = [cpu, StatRow(Strings.statFanLeft, text(left)), StatRow(Strings.statFanRight, text(right))]
+        case .unsupported:   // 只有 CPU 溫度時直接放在標題列
+            s.value = t.cpu.map { "\(Strings.statTemperatureCPU) \(StatFormat.temperature($0))" } ?? Strings.statTemperatureUnsupported
+        case nil:
+            s.value = Strings.statUnavailable
+            if t.cpu != nil { s.rows = [cpu] }
+        }
         return s
     }
 
@@ -110,7 +115,7 @@ struct StatSection: Equatable {
 
 /// 12×12 的單色像素圖示，「#」是有顏色的格子。
 enum PixelIcon: CaseIterable {
-    case cpu, memory, disk, battery, fan, network
+    case cpu, memory, disk, battery, temperature, network
 
     var rows: [String] {
         switch self {
@@ -126,9 +131,9 @@ enum PixelIcon: CaseIterable {
         case .battery: return [
             "............", "............", "###########.", "#.........#.", "#.##.##...##", "#.##.##...##",
             "#.##.##...##", "#.##.##...##", "#.........#.", "###########.", "............", "............"]
-        case .fan: return [
-            "............", "..####......", "..#####.....", "...####..##.", "....##..####", "....########",
-            "########....", "####..##....", ".##..####...", ".....#####..", "......####..", "............"]
+        case .temperature: return [
+            "....###.....", "...#...#.##.", "...#.#.#....", "...#.#.#.##.", "...#.#.#....", "...#.#.#.##.",
+            "...#.#.#....", "..#.###.#...", "..#.###.#...", "..#.###.#...", "...#...#....", "....###....."]
         case .network: return [
             "............", "...######...", ".##......##.", "#..........#", "...######...", "..#......#..",
             "............", "....####....", "............", ".....##.....", ".....##.....", "............"]

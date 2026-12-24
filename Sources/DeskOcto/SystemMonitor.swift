@@ -16,7 +16,7 @@ struct SystemSnapshot: Equatable {
     var memory: Reading<MemoryInfo> = .pending
     var disk: Reading<DiskInfo> = .pending
     var battery: Reading<BatteryInfo> = .pending
-    var fans: Reading<FanInfo> = .pending
+    var temperatures: Reading<TemperatureInfo> = .pending
     var network: Reading<NetworkInfo> = .pending
     var speed: NetworkSpeed?
 }
@@ -84,7 +84,7 @@ final class SystemMonitor {
         snapshot.memory = Reading(reader.memory())
         snapshot.disk = Reading(reader.disk())
         snapshot.battery = Reading(reader.battery())
-        snapshot.fans = Reading(reader.fans())
+        snapshot.temperatures = Reading(reader.temperatures())
         let network = reader.network()
         snapshot.network = Reading(network)
         guard case .connected(let link)? = network else {

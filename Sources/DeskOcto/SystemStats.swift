@@ -45,6 +45,12 @@ enum BatteryInfo: Equatable {
     case installed(percent: Int, state: State)
 }
 
+/// 溫度區的內容。
+struct TemperatureInfo: Equatable {
+    var cpu: Double?     // 攝氏；沒有感測器或讀取失敗時是 nil
+    var fans: FanInfo?   // nil 代表讀取失敗
+}
+
 /// 風扇旁散熱片的溫度（攝氏）。風扇本身沒有溫度計，這是離左右風扇最近的感測器。
 enum FanInfo: Equatable {
     case unsupported                            // 沒有左右兩顆風扇，或沒有對應的感測器

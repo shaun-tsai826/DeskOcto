@@ -10,7 +10,7 @@ protocol SystemReading {
     func memory() -> MemoryInfo?
     func disk() -> DiskInfo?
     func battery() -> BatteryInfo?
-    func fans() -> FanInfo?
+    func temperatures() -> TemperatureInfo?
     func network() -> NetworkInfo?
 }
 
@@ -89,12 +89,21 @@ struct MacSystemReader: SystemReading {
         return .installed(percent: Int((Double(now) / Double(max) * 100).rounded()), state: state)
     }
 
-    // MARK: 風扇溫度
+    // MARK: 溫度
 
-    func fans() -> FanInfo? {
+    /// CPU 的感測器，依序採用第一個讀得到的：晶片內部、CPU 旁的電路板。
+    private static let cpuSensors = ["TCXC", "TC0P"]
+
+    func temperatures() -> TemperatureInfo? {
         guard let smc = SMC.shared else { return nil }
         // SMC 的 0 號風扇在左、1 號在右；Th1H、Th2H 是左右散熱片的溫度
-        return Self.fans(count: smc.read("FNum"), left: smc.read("Th1H"), right: smc.read("Th2H"))
+        return TemperatureInfo(cpu: Self.cpuTemperature(Self.cpuSensors.lazy.map(smc.read)),
+                               fans: Self.fans(count: smc.read("FNum"), left: smc.read("Th1H"), right: smc.read("Th2H")))
+    }
+
+    static func cpuTemperature(_ sensors: some Sequence<SMC.Result>) -> Double? {
+        for case let v? in sensors.lazy.map(celsius) { return v }
+        return nil
     }
 
     static func fans(count: SMC.Result, left: SMC.Result, right: SMC.Result) -> FanInfo? {

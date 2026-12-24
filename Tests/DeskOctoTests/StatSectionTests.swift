@@ -8,8 +8,8 @@ import Testing
         return try #require(StatSection.all(from: s).first { $0.icon == icon })
     }
 
-    @Test("1.3 由上到下是 CPU、記憶體、儲存空間、電池、風扇溫度、網路") func order() {
-        #expect(StatSection.all(from: SystemSnapshot()).map(\.icon) == [.cpu, .memory, .disk, .battery, .fan, .network])
+    @Test("1.3 由上到下是 CPU、記憶體、儲存空間、電池、溫度、網路") func order() {
+        #expect(StatSection.all(from: SystemSnapshot()).map(\.icon) == [.cpu, .memory, .disk, .battery, .temperature, .network])
     }
 
     @Test("2.1 CPU 顯示總使用率、系統、使用者、閒置") func cpu() throws {
@@ -52,22 +52,31 @@ import Testing
         #expect(s.rows == [StatRow("狀態", "充電中")])
     }
 
-    @Test("12.1、12.2 左右風扇溫度與平均") func fans() throws {
-        let s = try section(.fan) { $0.fans = .value(.installed(left: 55.1, right: 60.1)) }
-        #expect(s.value == "平均 57.6°C")
-        #expect(s.rows == [StatRow("左風扇", "55.1°C"), StatRow("右風扇", "60.1°C")])
+    private func temperature(cpu: Double?, _ fans: FanInfo?) throws -> StatSection {
+        try section(.temperature) { $0.temperatures = .value(TemperatureInfo(cpu: cpu, fans: fans)) }
     }
 
-    @Test("12.3 只讀到一邊時，另一邊和平均都是無法取得") func oneFan() throws {
-        let s = try section(.fan) { $0.fans = .value(.installed(left: 55, right: nil)) }
+    @Test("12.1、12.2、12.5 CPU、左右風扇溫度與風扇平均") func temperatures() throws {
+        let s = try temperature(cpu: 80.4, .installed(left: 55.1, right: 60.1))
+        #expect(s.title == "溫度" && s.value == "風扇平均 57.6°C")
+        #expect(s.rows == [StatRow("CPU", "80.4°C"), StatRow("左風扇", "55.1°C"), StatRow("右風扇", "60.1°C")])
+    }
+
+    @Test("12.3 讀不到的那一項顯示無法取得，其他照常") func partial() throws {
+        var s = try temperature(cpu: 80, .installed(left: 55, right: nil))
         #expect(s.value == "無法取得")
-        #expect(s.rows == [StatRow("左風扇", "55.0°C"), StatRow("右風扇", "無法取得")])
+        #expect(s.rows == [StatRow("CPU", "80.0°C"), StatRow("左風扇", "55.0°C"), StatRow("右風扇", "無法取得")])
+        s = try temperature(cpu: nil, .installed(left: 55, right: 60))
+        #expect(s.value == "風扇平均 57.5°C" && s.rows[0] == StatRow("CPU", "無法取得"))
+        s = try temperature(cpu: 80, nil)
+        #expect(s.value == "無法取得" && s.rows == [StatRow("CPU", "80.0°C")])
     }
 
-    @Test("12.4 不支援的機型") func noFans() throws {
-        let s = try section(.fan) { $0.fans = .value(.unsupported) }
-        #expect(s.value == "此機型不支援")
-        #expect(s.rows.isEmpty)
+    @Test("12.4 風扇不支援時只顯示 CPU；都沒有才是不支援") func unsupported() throws {
+        var s = try temperature(cpu: 61.2, .unsupported)
+        #expect(s.value == "CPU 61.2°C" && s.rows.isEmpty)
+        s = try temperature(cpu: nil, .unsupported)
+        #expect(s.value == "此機型不支援" && s.rows.isEmpty)
     }
 
     private let wifi = NetworkInfo.connected(NetworkLink(interface: "en0", kind: .wifi, ip: "10.0.0.2", received: 0, sent: 0))
@@ -88,7 +97,7 @@ import Testing
 
     @Test("1.6 讀取失敗顯示「無法取得」") func failures() {
         var s = SystemSnapshot()
-        s.cpu = .failed; s.memory = .failed; s.disk = .failed; s.battery = .failed; s.fans = .failed; s.network = .failed
+        s.cpu = .failed; s.memory = .failed; s.disk = .failed; s.battery = .failed; s.temperatures = .failed; s.network = .failed
         #expect(StatSection.all(from: s).allSatisfy { $0.value == "無法取得" })
     }
 

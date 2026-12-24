@@ -104,11 +104,12 @@ enum Strings {
     static let statBatteryCharging = "充電中"
     static let statBatteryDraining = "使用電池"
     static let statBatteryPlugged = "已接電源"
-    static let statFan = "風扇溫度"
+    static let statTemperature = "溫度"
+    static let statTemperatureCPU = "CPU"
     static let statFanLeft = "左風扇"
     static let statFanRight = "右風扇"
-    static func statFanAverage(_ celsius: Double) -> String { "平均 \(StatFormat.temperature(celsius))" }
-    static let statFanUnsupported = "此機型不支援"
+    static func statFanAverage(_ celsius: Double) -> String { "風扇平均 \(StatFormat.temperature(celsius))" }
+    static let statTemperatureUnsupported = "此機型不支援"
     static let statNetwork = "網路"
     static let statNetworkNone = "未連線"
     static let statNetworkWiFi = "Wi-Fi"
