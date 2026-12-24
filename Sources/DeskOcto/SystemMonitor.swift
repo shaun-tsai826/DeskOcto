@@ -47,9 +47,15 @@ final class SystemMonitor {
             guard isDetailed != oldValue else { return }
             lastLink = nil          // 不拿上次打開面板時的舊數字來算速度
             snapshot.speed = nil
-            if isDetailed { readDetails(); onUpdate?(snapshot) }
+            guard isDetailed else { return }
+            readDetails()
+            onUpdate?(snapshot)
+            // 顯示卡回報的是「上次讀取到現在」的平均使用率，緊接著再讀會得到假的 0%，所以重新算 2 秒
+            timer?.fireDate = Date(timeIntervalSinceNow: Self.interval)
         }
     }
+
+    var nextSample: Date? { timer?.fireDate }
 
     func start() {
         guard timer == nil else { return }

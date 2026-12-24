@@ -176,7 +176,7 @@ struct MacSystemReader: SystemReading {
             let stats = Self.property(gpu, "PerformanceStatistics") as? [String: Any] ?? [:]
             list.append(GPUInfo(kind: kind, name: Self.registryText(property("model")) ?? Strings.statUnavailable,
                                 cores: Self.property(gpu, "gpu-core-count") as? Int,
-                                usage: Self.gpuUsage(stats), memory: Self.gpuMemory(stats),
+                                usage: Self.gpuUsage(stats), memory: Self.gpuMemory(stats, kind: kind),
                                 temperature: temperature, isAsleep: asleep))
         }
         return list.isEmpty ? nil : list
@@ -211,13 +211,18 @@ struct MacSystemReader: SystemReading {
     /// 各家驅動程式的欄位名稱不同；NVIDIA 的「GPU Core Utilization」以 1000 萬為 1%。
     static func gpuUsage(_ stats: [String: Any]) -> Double? {
         let number = { (key: String) in (stats[key] as? NSNumber)?.doubleValue }
-        let percent = number("Device Utilization %") ?? number("GPU Activity(%)") ?? number("GPU Core Utilization").map { $0 / 1e7 }
+        let core = number("GPU Core Utilization").map { $0 / 1e7 }
+        var percent = number("Device Utilization %") ?? number("GPU Activity(%)") ?? core
+        // NVIDIA 在兩次讀取靠太近時，第一個欄位會是假的 0，核心欄位則保留上一次的數字；真的閒置時兩個都是 0
+        if percent == 0, let core { percent = core }
         return percent.map { min(100, max(0, $0)) }
     }
 
     /// 獨顯有自己的記憶體（VRAM）；內顯和 M 系列用的是系統記憶體。
-    static func gpuMemory(_ stats: [String: Any]) -> UInt64? {
-        ["vramUsedBytes", "inUseVidMemoryBytes", "In use system memory", "inUseSysMemoryBytes"].lazy
+    /// Intel 內顯也有 VRAM 欄位，但永遠是 0，所以要依種類選欄位。
+    static func gpuMemory(_ stats: [String: Any], kind: GPUInfo.Kind) -> UInt64? {
+        let keys = kind == .discrete ? ["vramUsedBytes", "inUseVidMemoryBytes"] : ["In use system memory", "inUseSysMemoryBytes"]
+        return keys.lazy
             .compactMap { (stats[$0] as? NSNumber)?.int64Value }.first.flatMap { UInt64(exactly: $0) }
     }
 

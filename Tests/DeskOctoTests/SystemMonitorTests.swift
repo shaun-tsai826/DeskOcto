@@ -101,4 +101,13 @@ private final class FakeReader: SystemReading {
         #expect(n == 2)
         #expect(SystemMonitor.interval == 2)
     }
+
+    @Test("14.1 打開面板後隔滿 2 秒才再讀，顯示卡使用率才不會變成假的 0%") func rescheduleOnOpen() throws {
+        let m = SystemMonitor(reader: FakeReader())
+        m.start()
+        Thread.sleep(forTimeInterval: 0.3)
+        #expect(try #require(m.nextSample).timeIntervalSinceNow < 1.8)
+        m.isDetailed = true
+        #expect(try #require(m.nextSample).timeIntervalSinceNow > 1.9)
+    }
 }

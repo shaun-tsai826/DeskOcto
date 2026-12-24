@@ -139,15 +139,20 @@ import Testing
         #expect(MacSystemReader.gpuUsage(["Device Utilization %": 12, "Renderer Utilization %": 9]) == 12)
         #expect(MacSystemReader.gpuUsage(["GPU Activity(%)": 30]) == 30)
         #expect(MacSystemReader.gpuUsage(["GPU Core Utilization": 250_000_000]) == 25)   // NVIDIA：1% 是 1000 萬
+        #expect(MacSystemReader.gpuUsage(["Device Utilization %": 57, "GPU Core Utilization": 390_000_000]) == 57)
+        #expect(MacSystemReader.gpuUsage(["Device Utilization %": 0, "GPU Core Utilization": 340_000_000]) == 34)   // 假的 0
+        #expect(MacSystemReader.gpuUsage(["Device Utilization %": 0, "GPU Core Utilization": 0]) == 0)
         #expect(MacSystemReader.gpuUsage(["Device Utilization %": 130]) == 100)
         #expect(MacSystemReader.gpuUsage([:]) == nil)
     }
 
-    @Test("14.6 各家驅動程式的記憶體欄位") func gpuMemory() {
-        #expect(MacSystemReader.gpuMemory(["In use system memory": 500, "Alloc system memory": 900]) == 500)
-        #expect(MacSystemReader.gpuMemory(["vramUsedBytes": 700, "vramFreeBytes": 300]) == 700)
-        #expect(MacSystemReader.gpuMemory(["In use system memory": -1]) == nil)
-        #expect(MacSystemReader.gpuMemory([:]) == nil)
+    @Test("14.6 獨顯看 VRAM，內顯和 M 系列看系統記憶體") func gpuMemory() {
+        let memory = MacSystemReader.gpuMemory
+        #expect(memory(["In use system memory": 500, "Alloc system memory": 900], .integrated) == 500)
+        #expect(memory(["vramUsedBytes": 700, "vramFreeBytes": 300, "inUseSysMemoryBytes": 100], .discrete) == 700)
+        #expect(memory(["inUseVidMemoryBytes": 0, "inUseSysMemoryBytes": 150], .integrated) == 150)   // Intel Iris Pro
+        #expect(memory(["In use system memory": -1], .integrated) == nil)
+        #expect(memory([:], .discrete) == nil)
     }
 
     @Test("14.2 依廠商分辨內顯和獨顯") func gpuKinds() {
